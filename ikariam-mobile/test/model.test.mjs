@@ -127,3 +127,43 @@ test('Debug-Export entfernt Sicherheitsschlüssel', () => {
   assert.equal(s.actionRequest, '[entfernt]');
   assert.equal(s.currentResources.resource, 18250);
 });
+
+test('Gold: Bilanz pro Stunde aus Einnahmen, Unterhalt und Forschern', () => {
+  const g = C.normalizeGold({ gold: '1234567.4', income: 4200, upkeep: -1500, scientistsUpkeep: -800, godGoldResult: 100, badTaxAccountant: 0 });
+  assert.equal(g.amount, 1234567.4);
+  assert.equal(g.net, 2000);
+  assert.equal(C.normalizeGold({ currentResources: {} }), null);
+  const gold = { amount: 1000, net: -100, updatedAt: T0 };
+  assert.equal(M.projectGold(gold, T0 + 2 * HOUR), 800);
+  assert.equal(M.goldHoursLeft(gold, T0), 10);
+  assert.equal(M.goldHoursLeft({ amount: 5, net: 10, updatedAt: T0 }, T0), null);
+  assert.equal(M.formatCompact(1234567), '1,23 Mio');
+  assert.equal(M.formatCompact(12345), '12,3 Tsd');
+});
+
+test('Stadtansicht: Gebäude, Baustelle und freie Plätze', () => {
+  const c = C.normalizeCityScreen(fixture('city-screen.json'));
+  assert.equal(c.id, '1001');
+  assert.equal(c.coords, '[50:50]');
+  assert.equal(c.buildings.length, 12);
+  assert.deepEqual(JSON.parse(JSON.stringify(c.free.map((f) => [f.pos, f.ground]))), [[2, 'shore'], [10, 'land']]);
+  const wh = c.buildings.find((b) => b.type === 'warehouse');
+  assert.equal(wh.busy, true);
+  assert.equal(wh.level, 15);
+  assert.equal(wh.pos, 4);
+  assert.equal(c.buildings.find((b) => b.type === 'townHall').canUpgrade, true);
+  assert.equal(c.buildings.find((b) => b.type === 'embassy').name, 'Botschaft & Rat');
+  assert.equal(C.normalizeCityScreen({ id: 1 }), null);
+});
+
+test('Inselansicht: Städte, Spieler, Status und freie Plätze', () => {
+  const i = C.normalizeIslandScreen(fixture('island-screen.json'));
+  assert.equal(i.name, 'Ithaka');
+  assert.equal(i.coords, '[50:50]');
+  assert.equal(i.resourceLevel, 18);
+  assert.equal(i.tradegoodLevel, 14);
+  assert.equal(i.free, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(i.slots.map((s) => [s.slot, s.name, s.ownerName, s.allyTag, s.state]))), [
+    [0, 'Athen', 'Felix', 'OLY', ''], [2, 'Theben', 'Kleon', '', 'inactive'], [3, 'Delos', 'Perikles', 'SPQR', 'vacation'],
+  ]);
+});

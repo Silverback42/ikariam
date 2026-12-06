@@ -10,6 +10,8 @@ IKM.storage = (function () {
   var SETTINGS_KEY = 'ikariamMobile:settings';
   var DEFAULT_SETTINGS = {
     fitViewport: false,
+    fillBlank: true,    // weißen Bereich beim Rauszoomen dunkel füllen
+    goldChip: true,     // Gold über dem Button anzeigen
     staleHours: 6,
     theme: 'auto',      // auto | light | dark
     debug: false,

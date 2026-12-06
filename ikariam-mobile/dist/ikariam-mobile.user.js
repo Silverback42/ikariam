@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name        Ikariam Mobile
 // @namespace   https://github.com/Silverback42/ikariam
-// @version     0.1.0
-// @description Handy-taugliche Ressourcen- und Militär-Übersicht für Ikariam. Nur Anzeige, keine automatischen Aktionen.
+// @version     0.2.0
+// @description Handy-Oberfläche für Ikariam: Stadt, Insel, Gold, Ressourcen und Militär. Nur Anzeige, keine automatischen Aktionen.
 // @match       https://*.ikariam.gameforge.com/*
 // @exclude     https://lobby.ikariam.gameforge.com/*
 // @grant       none
@@ -16,8 +16,8 @@
 (function () {
 'use strict';
 var IKM = {};
-IKM.VERSION = "0.1.0";
-IKM.css = ":host { all: initial; }\n* { box-sizing: border-box; }\n\n.layer {\n  --bg: #f6f3ec; --card: #ffffff; --text: #1f1b16; --muted: #6b6257; --line: #e4ddd0;\n  --accent: #8a5a1f; --accent-text: #ffffff; --bar: #ece6da;\n  --ok: #4f8a3a; --high: #d08a1c; --full: #c7362b; --pos: #2f7a2b; --neg: #b3261e;\n  --wood: #8b5a2b; --wine: #8e2c5a; --marble: #9aa3ad; --crystal: #3a8fb7; --sulfur: #c9a227;\n  position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none;\n  font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 16px; line-height: 1.4; color: var(--text);\n  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;\n}\n@media (prefers-color-scheme: dark) {\n  .layer:not([data-theme=\"light\"]) {\n    --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n    --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n    --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n  }\n}\n.layer[data-theme=\"dark\"] {\n  --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n  --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n  --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n}\n\nbutton, select, input { font: inherit; color: inherit; }\na { color: inherit; text-decoration: none; }\n\n/* ---------- schwebender Button ---------- */\n.fab {\n  position: absolute; bottom: 20px; right: 16px; width: 60px; height: 60px; border-radius: 50%;\n  border: 0; background: var(--accent); color: var(--accent-text); pointer-events: auto;\n  box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center;\n  font-size: 26px; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.fab.left { right: auto; left: 16px; }\n.fab svg { width: 28px; height: 28px; }\n.fab .alert-dot {\n  position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%;\n  background: var(--full); border: 2px solid #fff; display: none;\n}\n.fab.has-alert .alert-dot { display: block; }\n.layer.open .fab { display: none; }\n\n/* ---------- Panel ---------- */\n.panel {\n  position: absolute; inset: 0; background: var(--bg); pointer-events: auto;\n  display: none; flex-direction: column; overscroll-behavior: contain;\n}\n.layer.open .panel { display: flex; }\n/* Medienabfragen sehen die (breite) Desktop-Seite, deshalb setzt panel.js die Klasse selbst. */\n.layer.wide .panel { left: auto; width: 480px; box-shadow: -6px 0 24px rgba(0,0,0,.25); }\n.topbar {\n  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px;\n  border-bottom: 1px solid var(--line); background: var(--card);\n}\n.topbar h1 { font-size: 18px; margin: 0; flex: 1; font-weight: 650; }\n.icon-btn {\n  min-width: 48px; min-height: 48px; border: 0; background: transparent; border-radius: 12px;\n  font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center;\n}\n.icon-btn:active { background: var(--line); }\n.tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--line); }\n.tab {\n  flex: 1; min-height: 48px; border: 0; background: transparent; cursor: pointer;\n  font-size: 16px; color: var(--muted); border-bottom: 3px solid transparent;\n}\n.tab[aria-selected=\"true\"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }\n.content {\n  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;\n  padding: 12px 12px 32px;\n}\n\n/* ---------- Angriffs-Hinweis ---------- */\n.alert-banner {\n  display: none; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px;\n  background: var(--full); color: #fff; font-weight: 600;\n}\n.alert-banner.show { display: flex; }\n.alert-banner a { text-decoration: underline; margin-left: auto; padding: 8px 0; }\n\n/* ---------- Karten ---------- */\n.card {\n  background: var(--card); border: 1px solid var(--line); border-radius: 14px;\n  padding: 4px 14px 12px; margin-bottom: 12px;\n}\n.card.is-stale { opacity: .8; }\n.card-head {\n  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 48px;\n  padding: 10px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px;\n}\n.city-name { font-size: 18px; font-weight: 650; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }\n.coords { color: var(--muted); }\n.age { color: var(--muted); font-size: 14px; flex-basis: 100%; }\n.age.stale { color: var(--high); font-weight: 600; }\n.badge { font-size: 12px; background: var(--accent); color: var(--accent-text); border-radius: 8px; padding: 1px 7px; vertical-align: 2px; text-decoration: none; display: inline-block; }\n.card-title { font-weight: 650; padding: 10px 0 8px; }\n.hint { color: var(--muted); margin: 6px 0; }\n.hint.big { font-size: 17px; padding: 24px 8px; text-align: center; }\n.hint.small { font-size: 14px; margin: 2px 0; }\n\n.res { padding: 6px 0; }\n.res-head, .res-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }\n.res-name { display: inline-flex; align-items: center; gap: 6px; }\n.res-amount { font-variant-numeric: tabular-nums; font-weight: 600; }\n.res-amount small { color: var(--muted); font-weight: 400; font-size: 14px; }\n.res-foot { font-size: 14px; }\n.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }\n.dot-wood { background: var(--wood); } .dot-wine { background: var(--wine); }\n.dot-marble { background: var(--marble); } .dot-crystal { background: var(--crystal); }\n.dot-sulfur { background: var(--sulfur); }\n.bar { height: 10px; background: var(--bar); border-radius: 5px; overflow: hidden; margin: 4px 0; }\n.fill { height: 100%; border-radius: 5px; }\n.fill-ok { background: var(--ok); } .fill-high { background: var(--high); } .fill-full { background: var(--full); }\n.rate { font-variant-numeric: tabular-nums; color: var(--muted); }\n.rate.pos { color: var(--pos); } .rate.neg { color: var(--neg); }\n.note { color: var(--muted); }\n.note.warn { color: var(--full); font-weight: 600; }\n\n.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }\n.sum-cell { display: flex; flex-direction: column; }\n.sum-cell strong { font-size: 18px; font-variant-numeric: tabular-nums; }\n.sum-cell .rate { font-size: 14px; }\n\n.mil-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; }\n.mil-title { font-weight: 600; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; margin: 4px 0; }\n.mil-list { list-style: none; margin: 0; padding: 0; }\n.mil-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }\n.mil-list li:last-child { border-bottom: 0; }\n.mil-list strong { font-variant-numeric: tabular-nums; }\n\n/* ---------- Einstellungen ---------- */\n.setting {\n  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px;\n  padding: 8px 0; border-bottom: 1px solid var(--line);\n}\n.setting:last-child { border-bottom: 0; }\n.setting .label { flex: 1; }\n.setting .label small { display: block; color: var(--muted); font-size: 14px; }\n.switch { position: relative; width: 56px; height: 32px; flex: none; }\n.switch input { position: absolute; inset: -8px; opacity: 0; width: 72px; height: 48px; margin: 0; cursor: pointer; z-index: 1; }\n.switch span { position: absolute; inset: 0; background: var(--bar); border-radius: 16px; transition: background .15s; }\n.switch span::after {\n  content: \"\"; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;\n  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s;\n}\n.switch input:checked + span { background: var(--accent); }\n.switch input:checked + span::after { transform: translateX(24px); }\nselect { min-height: 44px; min-width: 120px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }\n.btn {\n  min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line);\n  background: var(--card); cursor: pointer; font-weight: 600;\n}\n.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }\n.btn.danger { color: var(--full); }\n.btn-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 0; }\ntextarea.debug {\n  width: 100%; height: 160px; font: 12px/1.3 ui-monospace, monospace; border-radius: 10px;\n  border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 8px; display: none;\n}\ntextarea.debug.show { display: block; }\n.status { color: var(--pos); font-size: 14px; min-height: 20px; }\n.footer-note { color: var(--muted); font-size: 14px; padding: 8px 2px; }\n";
+IKM.VERSION = "0.2.0";
+IKM.css = ":host { all: initial; }\n* { box-sizing: border-box; }\n\n.layer {\n  --bg: #f6f3ec; --card: #ffffff; --text: #1f1b16; --muted: #6b6257; --line: #e4ddd0;\n  --accent: #8a5a1f; --accent-text: #ffffff; --bar: #ece6da;\n  --ok: #4f8a3a; --high: #d08a1c; --full: #c7362b; --pos: #2f7a2b; --neg: #b3261e;\n  --wood: #8b5a2b; --wine: #8e2c5a; --marble: #9aa3ad; --crystal: #3a8fb7; --sulfur: #c9a227;\n  position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none;\n  font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 16px; line-height: 1.4; color: var(--text);\n  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;\n}\n@media (prefers-color-scheme: dark) {\n  .layer:not([data-theme=\"light\"]) {\n    --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n    --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n    --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n  }\n}\n.layer[data-theme=\"dark\"] {\n  --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n  --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n  --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n}\n\nbutton, select, input { font: inherit; color: inherit; }\na { color: inherit; text-decoration: none; }\n\n/* ---------- schwebender Button ---------- */\n.fab {\n  position: absolute; bottom: 20px; right: 16px; width: 60px; height: 60px; border-radius: 50%;\n  border: 0; background: var(--accent); color: var(--accent-text); pointer-events: auto;\n  box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center;\n  font-size: 26px; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.fab.left { right: auto; left: 16px; }\n.fab svg { width: 28px; height: 28px; }\n.fab .alert-dot {\n  position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%;\n  background: var(--full); border: 2px solid #fff; display: none;\n}\n.fab.has-alert .alert-dot { display: block; }\n.layer.open .fab { display: none; }\n\n/* ---------- Panel ---------- */\n.panel {\n  position: absolute; inset: 0; background: var(--bg); pointer-events: auto;\n  display: none; flex-direction: column; overscroll-behavior: contain;\n}\n.layer.open .panel { display: flex; }\n/* Medienabfragen sehen die (breite) Desktop-Seite, deshalb setzt panel.js die Klasse selbst. */\n.layer.wide .panel { left: auto; width: 480px; box-shadow: -6px 0 24px rgba(0,0,0,.25); }\n.topbar {\n  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px;\n  border-bottom: 1px solid var(--line); background: var(--card);\n}\n.topbar h1 { font-size: 18px; margin: 0; flex: 1; font-weight: 650; }\n.icon-btn {\n  min-width: 48px; min-height: 48px; border: 0; background: transparent; border-radius: 12px;\n  font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center;\n}\n.icon-btn:active { background: var(--line); }\n.tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--line); }\n.tab {\n  flex: 1; min-height: 48px; border: 0; background: transparent; cursor: pointer;\n  font-size: 16px; color: var(--muted); border-bottom: 3px solid transparent;\n}\n.tab[aria-selected=\"true\"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }\n.content {\n  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;\n  padding: 12px 12px 32px;\n}\n\n/* ---------- Angriffs-Hinweis ---------- */\n.alert-banner {\n  display: none; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px;\n  background: var(--full); color: #fff; font-weight: 600;\n}\n.alert-banner.show { display: flex; }\n.alert-banner a { text-decoration: underline; margin-left: auto; padding: 8px 0; }\n\n/* ---------- Karten ---------- */\n.card {\n  background: var(--card); border: 1px solid var(--line); border-radius: 14px;\n  padding: 4px 14px 12px; margin-bottom: 12px;\n}\n.card.is-stale { opacity: .8; }\n.card-head {\n  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 48px;\n  padding: 10px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px;\n}\n.city-name { font-size: 18px; font-weight: 650; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }\n.coords { color: var(--muted); }\n.age { color: var(--muted); font-size: 14px; flex-basis: 100%; }\n.age.stale { color: var(--high); font-weight: 600; }\n.badge { font-size: 12px; background: var(--accent); color: var(--accent-text); border-radius: 8px; padding: 1px 7px; vertical-align: 2px; text-decoration: none; display: inline-block; }\n.card-title { font-weight: 650; padding: 10px 0 8px; }\n.hint { color: var(--muted); margin: 6px 0; }\n.hint.big { font-size: 17px; padding: 24px 8px; text-align: center; }\n.hint.small { font-size: 14px; margin: 2px 0; }\n\n.res { padding: 6px 0; }\n.res-head, .res-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }\n.res-name { display: inline-flex; align-items: center; gap: 6px; }\n.res-amount { font-variant-numeric: tabular-nums; font-weight: 600; }\n.res-amount small { color: var(--muted); font-weight: 400; font-size: 14px; }\n.res-foot { font-size: 14px; }\n.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }\n.dot-wood { background: var(--wood); } .dot-wine { background: var(--wine); }\n.dot-marble { background: var(--marble); } .dot-crystal { background: var(--crystal); }\n.dot-sulfur { background: var(--sulfur); }\n.bar { height: 10px; background: var(--bar); border-radius: 5px; overflow: hidden; margin: 4px 0; }\n.fill { height: 100%; border-radius: 5px; }\n.fill-ok { background: var(--ok); } .fill-high { background: var(--high); } .fill-full { background: var(--full); }\n.rate { font-variant-numeric: tabular-nums; color: var(--muted); }\n.rate.pos { color: var(--pos); } .rate.neg { color: var(--neg); }\n.note { color: var(--muted); }\n.note.warn { color: var(--full); font-weight: 600; }\n\n.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }\n.sum-cell { display: flex; flex-direction: column; }\n.sum-cell strong { font-size: 18px; font-variant-numeric: tabular-nums; }\n.sum-cell .rate { font-size: 14px; }\n\n.mil-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; }\n.mil-title { font-weight: 600; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; margin: 4px 0; }\n.mil-list { list-style: none; margin: 0; padding: 0; }\n.mil-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }\n.mil-list li:last-child { border-bottom: 0; }\n.mil-list strong { font-variant-numeric: tabular-nums; }\n\n/* ---------- Einstellungen ---------- */\n.setting {\n  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px;\n  padding: 8px 0; border-bottom: 1px solid var(--line);\n}\n.setting:last-child { border-bottom: 0; }\n.setting .label { flex: 1; }\n.setting .label small { display: block; color: var(--muted); font-size: 14px; }\n.switch { position: relative; width: 56px; height: 32px; flex: none; }\n.switch input { position: absolute; inset: -8px; opacity: 0; width: 72px; height: 48px; margin: 0; cursor: pointer; z-index: 1; }\n.switch span { position: absolute; inset: 0; background: var(--bar); border-radius: 16px; transition: background .15s; }\n.switch span::after {\n  content: \"\"; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;\n  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s;\n}\n.switch input:checked + span { background: var(--accent); }\n.switch input:checked + span::after { transform: translateX(24px); }\nselect { min-height: 44px; min-width: 120px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }\n.btn {\n  min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line);\n  background: var(--card); cursor: pointer; font-weight: 600;\n}\n.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }\n.btn.danger { color: var(--full); }\n.btn-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 0; }\ntextarea.debug {\n  width: 100%; height: 160px; font: 12px/1.3 ui-monospace, monospace; border-radius: 10px;\n  border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 8px; display: none;\n}\ntextarea.debug.show { display: block; }\n.status { color: var(--pos); font-size: 14px; min-height: 20px; }\n.footer-note { color: var(--muted); font-size: 14px; padding: 8px 2px; }\n\n/* ---------- Gold-Chip über dem Button ---------- */\n.gold-chip {\n  position: absolute; bottom: 88px; right: 12px; pointer-events: auto; display: none;\n  flex-direction: column; align-items: flex-end; gap: 0; min-height: 44px; padding: 4px 12px;\n  border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text);\n  box-shadow: 0 3px 10px rgba(0,0,0,.25); font-size: 14px; line-height: 1.25; font-weight: 600;\n  font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.gold-chip.show { display: flex; }\n.gold-chip.left { right: auto; left: 12px; align-items: flex-start; }\n.gold-chip .rate { font-size: 13px; }\n.layer.no-chip .gold-chip, .layer.open .gold-chip { display: none; }\n.topbar h1 { font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.topbar h1 .rate { font-size: 15px; font-weight: 600; margin-left: 6px; }\n.tab.narrow { flex: 0 0 52px; font-size: 20px; }\n.tab { font-size: 15px; padding: 0 2px; }\n\n/* ---------- Gold-Karte ---------- */\n.gold-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }\n.gold-main strong { font-size: 26px; font-variant-numeric: tabular-nums; }\n.rate.big { font-size: 18px; font-weight: 650; }\n.gold-list { margin-top: 6px; }\n\n/* ---------- Stadt / Insel ---------- */\n.city-name.plain { text-decoration: none; }\n.badge.alt { background: var(--line); color: var(--text); }\n.busy-line { margin: 6px 0; font-weight: 600; color: var(--high); }\n.city-head { padding-bottom: 6px; }\n.city-head .btn-row { padding: 4px 0 6px; }\n.b-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }\n.layer.wide .b-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.b-tile {\n  display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 10px; text-align: left;\n  background: var(--card); border: 1px solid var(--line); border-radius: 12px; cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.b-tile:active, .i-row:active { background: var(--line); }\n.b-tile.is-busy { border-color: var(--high); box-shadow: inset 0 0 0 1px var(--high); }\n.b-tile.can-up { border-color: var(--ok); }\n.b-tile.free { border-style: dashed; color: var(--muted); min-height: 48px; }\n.b-icon { font-size: 22px; width: 28px; text-align: center; flex: none; }\n.b-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.b-name { font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }\n.b-status { font-size: 12px; color: var(--muted); }\n.b-status.busy { color: var(--high); font-weight: 600; }\n.b-status.up { color: var(--pos); }\n.b-level {\n  flex: none; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; background: var(--accent);\n  color: var(--accent-text); font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center;\n  font-variant-numeric: tabular-nums;\n}\n.b-level.small { min-width: 32px; height: 32px; font-size: 15px; }\n.dot.big { width: 18px; height: 18px; }\n.list-card { padding: 2px 0; overflow: hidden; }\n.i-row {\n  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; text-align: left;\n  background: transparent; border: 0; border-bottom: 1px solid var(--line); cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.i-row:last-child { border-bottom: 0; }\n.i-row.own { background: color-mix(in srgb, var(--accent) 12%, transparent); }\n.i-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.i-owner { font-size: 14px; color: var(--muted); }\n.i-owner b { color: var(--text); font-weight: 600; }\n.state { font-size: 12px; border-radius: 6px; padding: 0 6px; background: var(--line); color: var(--text); }\n.st-inactive .state { background: var(--high); color: #fff; }\n.st-vacation .state { background: var(--crystal); color: #fff; }\n.chev { color: var(--muted); font-size: 24px; }\n";
 // ---- src/core/model.js ----
 /*
  * Reine Berechnungsfunktionen (kein DOM, kein Speicher) – werden mit Node getestet.
@@ -135,8 +135,34 @@ IKM.model = (function () {
     return 'vor ' + Math.floor(h / 24) + ' T';
   }
 
+  /** Kurzform für knappe Anzeigen: 950, 12,3 Tsd, 1,25 Mio. */
+  function formatCompact(n) {
+    n = num(n);
+    var a = Math.abs(n), sign = n < 0 ? '-' : '';
+    var fmt = function (v, d) { return v.toFixed(d).replace(/\.0+$/, '').replace('.', ','); };
+    if (a >= 1e6) return sign + fmt(a / 1e6, a >= 1e8 ? 0 : 2) + ' Mio';
+    if (a >= 1e4) return sign + fmt(a / 1e3, a >= 1e5 ? 0 : 1) + ' Tsd';
+    return formatNumber(n);
+  }
+
+  /** Hochgerechneter Goldbestand (nie unter 0). */
+  function projectGold(gold, now) {
+    if (!gold || gold.amount === null || gold.amount === undefined) return null;
+    var hours = Math.max(0, (now - num(gold.updatedAt)) / HOUR);
+    return Math.max(0, Math.floor(num(gold.amount) + num(gold.net) * hours));
+  }
+
+  /** Stunden, bis das Gold aufgebraucht ist. null = Bilanz nicht negativ. */
+  function goldHoursLeft(gold, now) {
+    if (!gold || !(num(gold.net) < 0)) return null;
+    return projectGold(gold, now) / -num(gold.net);
+  }
+
   return {
     RESOURCES: RESOURCES,
+    formatCompact: formatCompact,
+    projectGold: projectGold,
+    goldHoursLeft: goldHoursLeft,
     LABELS: LABELS,
     num: num,
     netRate: netRate,
@@ -166,6 +192,8 @@ IKM.storage = (function () {
   var SETTINGS_KEY = 'ikariamMobile:settings';
   var DEFAULT_SETTINGS = {
     fitViewport: false,
+    fillBlank: true,    // weißen Bereich beim Rauszoomen dunkel füllen
+    goldChip: true,     // Gold über dem Button anzeigen
     staleHours: 6,
     theme: 'auto',      // auto | light | dark
     debug: false,
@@ -341,6 +369,138 @@ IKM.capture = (function () {
     return { active: /alert/i.test(cls), cls: cls };
   }
 
+  /* ------------------------------------------------------- Gold */
+
+  /**
+   * Goldbilanz aus ikariam.model bzw. headerData. Felder wie bei Ikariam:
+   * gold (Bestand), income (Einnahmen), upkeep (Unterhalt, negativ),
+   * scientistsUpkeep (Forscher, negativ), godGoldResult, badTaxAccountant.
+   * Alle Raten pro Stunde. null, wenn nichts davon enthalten ist.
+   */
+  function normalizeGold(src) {
+    if (!isObj(src)) return null;
+    var has = ['gold', 'income', 'upkeep', 'scientistsUpkeep'].some(function (k) { return src[k] !== undefined && src[k] !== null; });
+    if (!has) return null;
+    var g = {
+      amount: src.gold !== undefined && src.gold !== null ? M.num(src.gold) : null,
+      income: M.num(src.income),
+      upkeep: M.num(src.upkeep),
+      scientists: M.num(src.scientistsUpkeep),
+      gods: M.num(src.godGoldResult),
+      badTax: M.num(src.badTaxAccountant)
+    };
+    g.hasRates = ['income', 'upkeep', 'scientistsUpkeep'].some(function (k) { return src[k] !== undefined && src[k] !== null; });
+    g.net = g.income + g.upkeep + g.scientists + g.gods + g.badTax;
+    return g;
+  }
+
+  /* ------------------------------------------------------- Stadt- und Inselansicht */
+
+  /** Erkennt die Daten der Stadtansicht (updateBackgroundData / backgroundView.screen.data). */
+  function isCityScreen(o) { return isObj(o) && Array.isArray(o.position) && o.id !== undefined; }
+  /** Erkennt die Daten der Inselansicht. */
+  function isIslandScreen(o) {
+    return isObj(o) && Array.isArray(o.cities) && (o.xCoord !== undefined || o.resourceLevel !== undefined || o.tradegood !== undefined);
+  }
+
+  /** Sucht (begrenzt tief) das erste Objekt, auf das `pred` zutrifft. */
+  function findWhere(root, pred, depth) {
+    if (depth === undefined) depth = 6;
+    if (!root || typeof root !== 'object' || depth < 0) return null;
+    if (pred(root)) return root;
+    var keys = Object.keys(root);
+    for (var i = 0; i < keys.length; i++) {
+      var found = findWhere(root[keys[i]], pred, depth - 1);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function str(v) { return v === undefined || v === null ? '' : String(v).trim(); }
+  function decode(s) {
+    s = str(s);
+    if (s.indexOf('&') === -1) return s;
+    return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+  }
+
+  /**
+   * Stadtansicht -> { id, name, islandId, ..., buildings: [...], free: [...] }.
+   * building enthält bei Baustellen den Zusatz "constructionSite", leere Plätze
+   * heißen "buildingGround <typ>" (wie in Ikariam).
+   */
+  function normalizeCityScreen(d) {
+    if (!isCityScreen(d)) return null;
+    var buildings = [];
+    var free = [];
+    d.position.forEach(function (p, i) {
+      if (!isObj(p)) return;
+      var b = str(p.building);
+      if (!b || /buildingGround/.test(b) || (p.level === undefined && !p.name)) {
+        free.push({ pos: i, ground: b.replace('buildingGround', '').trim() || 'land' });
+        return;
+      }
+      var busy = /constructionSite/.test(b) || !!p.isBusy;
+      var type = b.replace('constructionSite', '').trim().split(/\s+/)[0];
+      buildings.push({
+        pos: i,
+        type: type,
+        name: decode(p.name) || type,
+        level: M.num(p.level),
+        busy: busy,
+        canUpgrade: p.canUpgrade === undefined ? null : !!p.canUpgrade,
+        maxLevel: !!p.isMaxLevel,
+        completed: M.num(p.completed) || null
+      });
+    });
+    var end = M.num(d.endUpgradeTime);
+    return {
+      id: str(d.id),
+      name: decode(d.name),
+      ownerId: str(d.ownerId),
+      ownerName: decode(d.ownerName),
+      islandId: str(d.islandId),
+      islandName: decode(d.islandName),
+      coords: d.islandXCoord !== undefined ? '[' + str(d.islandXCoord) + ':' + str(d.islandYCoord) + ']' : '',
+      endUpgradeTime: end > 0 ? end : null,
+      buildings: buildings,
+      free: free
+    };
+  }
+
+  /** Inselansicht -> { id, name, x, y, Rohstoff-/Luxus-/Wunderstufen, slots: [...] }. */
+  function normalizeIslandScreen(d) {
+    if (!isIslandScreen(d)) return null;
+    var slots = [];
+    var free = 0;
+    d.cities.forEach(function (c, i) {
+      if (!isObj(c)) return;
+      if (c.type !== 'city') { free++; return; }
+      slots.push({
+        slot: i,
+        id: str(c.id),
+        name: decode(c.name),
+        level: M.num(c.level),
+        ownerId: str(c.ownerId || c.Id),
+        ownerName: decode(c.ownerName || c.Name),
+        allyTag: decode(c.ownerAllyTag || c.AllyTag),
+        state: str(c.state)
+      });
+    });
+    return {
+      id: str(d.id),
+      name: decode(d.name),
+      coords: d.xCoord !== undefined ? '[' + str(d.xCoord) + ':' + str(d.yCoord) + ']' : '',
+      tradegood: M.num(d.tradegood) || null,
+      resourceLevel: M.num(d.resourceLevel),
+      tradegoodLevel: M.num(d.tradegoodLevel),
+      wonder: str(d.wonder),
+      wonderName: decode(d.wonderName),
+      wonderLevel: M.num(d.wonderLevel),
+      slots: slots,
+      free: free
+    };
+  }
+
   /* ------------------------------------------------------- Militär-Tabellen */
 
   function textOf(el) { return (el && el.textContent || '').replace(/\s+/g, ' ').trim(); }
@@ -460,6 +620,27 @@ IKM.capture = (function () {
     return null;
   }
 
+  /** Hintergrundansicht: 'city', 'island', 'worldmap_iso' … */
+  function backgroundId() {
+    try {
+      var bv = window.ikariam && window.ikariam.backgroundView;
+      if (bv && bv.id) return String(bv.id);
+    } catch (e) { /* ignorieren */ }
+    return document.body ? document.body.id || null : null;
+  }
+
+  function screenData() {
+    try {
+      var bv = window.ikariam && window.ikariam.backgroundView;
+      return bv && bv.screen && bv.screen.data ? bv.screen.data : null;
+    } catch (e) { return null; }
+  }
+
+  function readDomGold() {
+    var n = domNumber('js_GlobalMenu_gold');
+    return n === null ? null : n;
+  }
+
   function currentViewId() {
     try {
       var tv = window.ikariam && window.ikariam.templateView;
@@ -528,6 +709,50 @@ IKM.capture = (function () {
     return true;
   }
 
+  function applyGold(world, g, domAmount) {
+    if (!g && (domAmount === null || domAmount === undefined)) return false;
+    var cur = world.gold || {};
+    var out = {
+      amount: g && g.amount !== null ? g.amount : (domAmount !== null && domAmount !== undefined ? domAmount : cur.amount),
+      income: g && g.hasRates ? g.income : cur.income,
+      upkeep: g && g.hasRates ? g.upkeep : cur.upkeep,
+      scientists: g && g.hasRates ? g.scientists : cur.scientists,
+      gods: g && g.hasRates ? g.gods : cur.gods,
+      badTax: g && g.hasRates ? g.badTax : cur.badTax,
+      net: g && g.hasRates ? g.net : cur.net,
+      updatedAt: Date.now()
+    };
+    if (out.amount === undefined || out.amount === null) return false;
+    world.gold = out;
+    return true;
+  }
+
+  function ownIds(world) { return world.order || []; }
+
+  /** Speichert Stadt- bzw. Inselansicht (die zuletzt gesehene) und die Gebäude eigener Städte. */
+  function applyScreen(world, kind, data) {
+    if (!data) return false;
+    data.updatedAt = Date.now();
+    world.screens = world.screens || {};
+    if (kind === 'city') {
+      data.own = ownIds(world).indexOf(data.id) !== -1;
+      world.screens.city = data;
+      if (data.own) {
+        var c = world.cities[data.id] || { id: data.id, name: data.name };
+        c.buildings = { list: data.buildings, free: data.free, endUpgradeTime: data.endUpgradeTime, updatedAt: data.updatedAt };
+        if (data.islandId) c.islandId = data.islandId;
+        world.cities[data.id] = c;
+      }
+    } else {
+      var own = ownIds(world);
+      var avatar = '';
+      try { avatar = String(window.ikariam.model.avatarId || ''); } catch (e) { avatar = ''; }
+      data.slots.forEach(function (s) { s.own = own.indexOf(s.id) !== -1 || (!!avatar && s.ownerId === avatar); });
+      world.screens.island = data;
+    }
+    return true;
+  }
+
   function applyAlert(world, a) {
     if (!a) return;
     world.alert = { active: a.active, cls: a.cls, updatedAt: Date.now() };
@@ -559,6 +784,11 @@ IKM.capture = (function () {
         if (h) applyHeader(world, h, dom);
         else applyCityList(world, normalizeCityList(m.relatedCityData).cities);
       }
+      applyGold(world, m ? normalizeGold(m) : null, readDomGold());
+      var bg = backgroundId();
+      var sd = screenData();
+      if (bg === 'city' || isCityScreen(sd)) applyScreen(world, 'city', normalizeCityScreen(sd));
+      else if (bg === 'island' || isIslandScreen(sd)) applyScreen(world, 'island', normalizeIslandScreen(sd));
       applyAlert(world, readDomAlert());
       if (currentViewId() === 'cityMilitary' || document.getElementById('cityMilitary')) {
         var root = document.getElementById('cityMilitary') || document;
@@ -580,6 +810,12 @@ IKM.capture = (function () {
           changed = applyHeader(world, h, null) || changed;
         }
       }
+      var goldSrc = findWithKey(payload, 'income') || findWithKey(payload, 'gold');
+      if (goldSrc) changed = applyGold(world, normalizeGold(goldSrc), null) || changed;
+      var cityScreen = findWhere(payload, isCityScreen);
+      if (cityScreen) changed = applyScreen(world, 'city', normalizeCityScreen(cityScreen)) || changed;
+      var islandScreen = findWhere(payload, isIslandScreen);
+      if (islandScreen) changed = applyScreen(world, 'island', normalizeIslandScreen(islandScreen)) || changed;
       var adv = findWithKey(payload, 'advisors');
       if (adv && isObj(adv.advisors) && adv.advisors.military) {
         var mc = adv.advisors.military;
@@ -627,7 +863,8 @@ IKM.capture = (function () {
 
   function pickModel(m) {
     var keys = ['currentResources', 'maxResources', 'resourceProduction', 'tradegoodProduction',
-      'producedTradegood', 'wineSpendings', 'relatedCityData', 'isOwnCity', 'requestTime', 'serverTime'];
+      'producedTradegood', 'wineSpendings', 'relatedCityData', 'isOwnCity', 'requestTime', 'serverTime',
+      'gold', 'income', 'upkeep', 'scientistsUpkeep', 'godGoldResult', 'badTaxAccountant', 'avatarId'];
     var out = {};
     keys.forEach(function (k) { if (m[k] !== undefined) out[k] = m[k]; });
     out._alleSchluessel = Object.keys(m);
@@ -659,6 +896,9 @@ IKM.capture = (function () {
       version: IKM.VERSION,
       host: location.hostname,
       view: currentViewId(),
+      background: backgroundId(),
+      backgroundDaten: sanitize(screenData()),
+      goldDom: readDomGold(),
       userAgent: navigator.userAgent,
       at: new Date().toISOString(),
       gespeichert: world,
@@ -680,6 +920,7 @@ IKM.capture = (function () {
     handlePayload: handlePayload,
     getWorld: function () { return world; },
     currentCityId: selectedCityId,
+    backgroundId: backgroundId,
     resetWorld: function () { IKM.storage.clearWorld(); world = IKM.storage.loadWorld(); emit(); },
     onChange: function (cb) { listeners.push(cb); },
     debugExport: debugExport,
@@ -689,6 +930,9 @@ IKM.capture = (function () {
     alertFromClass: alertFromClass,
     parseMilitary: parseMilitary,
     findWithKey: findWithKey,
+    normalizeGold: normalizeGold,
+    normalizeCityScreen: normalizeCityScreen,
+    normalizeIslandScreen: normalizeIslandScreen,
     sanitize: sanitize
   };
 })();
@@ -730,8 +974,36 @@ IKM.viewport = (function () {
       (document.head || document.documentElement).appendChild(meta);
     }
     var w = pageWidth();
-    var content = 'width=' + w + ', user-scalable=yes';
-    if (meta.getAttribute('content') !== content) meta.setAttribute('content', content);
+    // Nicht weiter rauszoomen lassen als „ganze Breite“: dahinter liegt nur leere Fläche.
+    var s = Math.min(1, deviceWidth() / w);
+    var sc = (Math.ceil(s * 1000) / 1000).toString(); // aufrunden, sonst wird die Seite 1px breiter
+    var content = 'width=' + w + ', initial-scale=' + sc + ', minimum-scale=' + sc + ', user-scalable=yes';
+    if (meta.getAttribute('content') !== content) {
+      meta.setAttribute('content', content);
+      // Ikariam passt die Höhe der Kartenansicht beim resize-Ereignis an.
+      setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) { /* alt */ } }, 50);
+    }
+  }
+
+  /* ---- Weißen Bereich füllen ---------------------------------------------
+   * Das Spiel ist im Querformat gebaut. Im Hochformat (vor allem rausgezoomt)
+   * endet die Seite, bevor der Bildschirm endet, und darunter ist es weiß.
+   * Wir färben den Seitenhintergrund dunkel und ziehen html/body auf volle Höhe.
+   */
+  var FILL_ID = 'ikariam-mobile-fill';
+  var FILL_CSS = 'html{background:#1c1610 !important;min-height:100%;}' +
+    'body{min-height:100%;}';
+
+  function setFill(on) {
+    var el = document.getElementById(FILL_ID);
+    if (on && !el) {
+      el = document.createElement('style');
+      el.id = FILL_ID;
+      el.textContent = FILL_CSS;
+      (document.head || document.documentElement).appendChild(el);
+    } else if (!on && el) {
+      el.parentNode.removeChild(el);
+    }
   }
 
   function schedule() {
@@ -786,7 +1058,252 @@ IKM.viewport = (function () {
     };
   }
 
-  return { setFit: setFit, visible: visible, pageWidth: pageWidth };
+  return { setFit: setFit, setFill: setFill, visible: visible, pageWidth: pageWidth };
+})();
+
+// ---- src/features/gold.js ----
+/*
+ * Gold: Bestand und Bilanz pro Stunde (Einnahmen minus Unterhalt und Forscher).
+ * Die Werte schickt Ikariam ohnehin mit jeder Seite (headerData), hier werden
+ * sie nur sichtbar gemacht. Ein Tipp öffnet die normale Finanzansicht.
+ */
+IKM.gold = (function () {
+  'use strict';
+
+  var M = IKM.model;
+
+  function signClass(n) { return n < 0 ? 'neg' : n > 0 ? 'pos' : ''; }
+
+  /** Knappe Zeile für den Button-Chip und die Kopfzeile. null ohne Daten. */
+  function summary(world, now) {
+    var g = world && world.gold;
+    var amount = M.projectGold(g, now);
+    if (amount === null) return null;
+    var hasNet = g.net !== undefined && g.net !== null;
+    return {
+      amount: amount,
+      amountText: M.formatCompact(amount),
+      net: hasNet ? g.net : null,
+      netText: hasNet ? M.formatSigned(g.net) + '/Std' : '',
+      netClass: hasNet ? signClass(g.net) : ''
+    };
+  }
+
+  function row(label, value) {
+    if (value === undefined || value === null) return '';
+    return '<li><span>' + label + '</span><strong class="rate ' + signClass(value) + '">' + M.formatSigned(value) + '</strong></li>';
+  }
+
+  function card(world, now) {
+    var g = world && world.gold;
+    var amount = M.projectGold(g, now);
+    if (amount === null) {
+      return '<section class="card gold-card"><div class="card-title">Gold</div>' +
+        '<p class="hint">Noch keine Golddaten. Sie kommen mit der nächsten Spielseite.</p></section>';
+    }
+    var hasNet = g.net !== undefined && g.net !== null;
+    var left = M.goldHoursLeft(g, now);
+    var details = hasNet ?
+      '<ul class="mil-list gold-list">' +
+        row('Einnahmen (Steuern)', g.income) +
+        (g.gods ? row('Götter', g.gods) : '') +
+        (g.badTax ? row('Steuereintreiber', g.badTax) : '') +
+        row('Unterhalt Truppen & Schiffe', g.upkeep) +
+        row('Forscher', g.scientists) +
+      '</ul>' : '<p class="hint small">Bilanz unbekannt: einmal die Finanzen öffnen hilft.</p>';
+    return '' +
+      '<section class="card gold-card">' +
+        '<a class="card-head" href="?view=finances" data-action="game" data-sel="#js_GlobalMenu_gold" data-href="?view=finances">' +
+          '<span class="city-name">🪙 Gold</span>' +
+          '<span class="age">Stand ' + M.formatAge(g.updatedAt, now) + ' · tippen öffnet die Finanzen</span>' +
+        '</a>' +
+        '<div class="gold-main">' +
+          '<strong>' + M.formatNumber(amount) + '</strong>' +
+          (hasNet ? '<span class="rate big ' + signClass(g.net) + '">' + M.formatSigned(g.net) + '/Std</span>' : '') +
+        '</div>' +
+        (hasNet ? '<p class="hint small">Pro Tag: <span class="rate ' + signClass(g.net) + '">' + M.formatSigned(g.net * 24) + '</span>' +
+          (left !== null ? ' · <span class="note warn">Gold reicht noch ' + M.formatHours(left) + '</span>' : '') + '</p>' : '') +
+        details +
+      '</section>';
+  }
+
+  return { summary: summary, card: card };
+})();
+
+// ---- src/features/city.js ----
+/*
+ * Stadtansicht als Raster: alle Gebäude mit Stufe auf einen Blick, ohne die
+ * breite Stadtkarte hin und her zu schieben. Ein Tipp löst denselben Klick
+ * aus wie auf der Karte (oder öffnet den normalen Spiel-Link). Nur Anzeige.
+ */
+IKM.city = (function () {
+  'use strict';
+
+  var M = IKM.model;
+  var esc = function (s) { return IKM.ui.esc(s); };
+
+  var ICONS = {
+    townHall: '🏛', palace: '👑', palaceColony: '🏰', academy: '🎓', warehouse: '📦', dump: '🗃',
+    tavern: '🍷', museum: '🏺', port: '⚓', shipyard: '🚢', barracks: '⚔', wall: '🧱',
+    embassy: '🤝', branchOffice: '⚖', marketplace: '⚖', workshop: '🔧', safehouse: '🕵', forester: '🌲',
+    glassblowing: '🔮', alchemist: '⚗', winegrower: '🍇', stonemason: '🪨', carpentering: '🪚',
+    optician: '👓', fireworker: '🎆', vineyard: '🍾', architect: '📐', temple: '⛩',
+    pirateFortress: '🏴', blackMarket: '🕶', marineChartArchive: '🗺', dockyard: '🛠', chronosForge: '⏳',
+    shrineOfOlympus: '⚡'
+  };
+  var GROUND = { land: 'Bauplatz', shore: 'Küstenplatz', sea: 'Hafenplatz', wall: 'Mauerplatz' };
+
+  function timeLeft(ts, now) {
+    if (!ts) return null;
+    var ms = ts * 1000 - now;
+    return ms > 0 ? M.formatHours(ms / 3600000) : 'gleich fertig';
+  }
+
+  /** Welche Stadt zeigen wir? Live-Ansicht, sonst gespeicherte Gebäude der aktuellen Stadt. */
+  function pick(world, ctx) {
+    var screens = world.screens || {};
+    var live = ctx.background === 'city' && screens.city;
+    if (live) return { data: screens.city, live: true };
+    var cur = ctx.currentCityId && world.cities[ctx.currentCityId];
+    if (cur && cur.buildings) {
+      return {
+        data: {
+          id: cur.id, name: cur.name, coords: cur.coords, islandId: cur.islandId, own: true,
+          buildings: cur.buildings.list, free: cur.buildings.free,
+          endUpgradeTime: cur.buildings.endUpgradeTime, updatedAt: cur.buildings.updatedAt
+        },
+        live: false
+      };
+    }
+    return screens.city ? { data: screens.city, live: false } : null;
+  }
+
+  function tile(b, data, live, now) {
+    var sel = live ? '#js_CityPosition' + b.pos + 'Link|#position' + b.pos + ' a' : '';
+    var href = '?view=' + encodeURIComponent(b.type) + '&cityId=' + encodeURIComponent(data.id) + '&position=' + b.pos;
+    var status = '';
+    if (b.busy) {
+      var t = timeLeft(b.completed || data.endUpgradeTime, now);
+      status = '<span class="b-status busy">⚒ Ausbau' + (t ? ' · ' + t : '') + '</span>';
+    } else if (b.maxLevel) {
+      status = '<span class="b-status">max.</span>';
+    } else if (b.canUpgrade) {
+      status = '<span class="b-status up">↑ Ausbau möglich</span>';
+    }
+    return '<button type="button" class="b-tile' + (b.busy ? ' is-busy' : '') + (b.canUpgrade && !b.busy ? ' can-up' : '') + '"' +
+      ' data-action="game" data-sel="' + esc(sel) + '" data-href="' + esc(href) + '">' +
+      '<span class="b-icon" aria-hidden="true">' + (ICONS[b.type] || '🏠') + '</span>' +
+      '<span class="b-text"><span class="b-name">' + esc(b.name) + '</span>' + status + '</span>' +
+      '<span class="b-level" aria-label="Stufe">' + (b.level || '–') + '</span>' +
+    '</button>';
+  }
+
+  function freeTile(f, data, live) {
+    var sel = live ? '#js_CityPosition' + f.pos + 'Link|#position' + f.pos + ' a' : '';
+    var href = '?view=buildingGround&cityId=' + encodeURIComponent(data.id) + '&position=' + f.pos;
+    return '<button type="button" class="b-tile free" data-action="game" data-sel="' + esc(sel) + '" data-href="' + esc(href) + '">' +
+      '<span class="b-icon" aria-hidden="true">＋</span>' +
+      '<span class="b-text"><span class="b-name">' + esc(GROUND[f.ground] || 'Bauplatz') + '</span></span></button>';
+  }
+
+  function render(world, settings, now, ctx) {
+    var picked = pick(world, ctx);
+    if (!picked) {
+      return '<p class="hint big">Öffne im Spiel einmal die Stadtansicht, dann erscheinen hier alle Gebäude als Liste.</p>';
+    }
+    var d = picked.data;
+    var list = (d.buildings || []).slice();
+    var busy = list.filter(function (b) { return b.busy; });
+    var head = '' +
+      '<section class="card city-head">' +
+        '<div class="card-head">' +
+          '<span class="city-name plain">' + esc(d.name) + (d.own === false && d.ownerName ? ' <span class="badge alt">' + esc(d.ownerName) + '</span>' : '') + '</span>' +
+          '<span class="coords">' + esc(d.coords || '') + '</span>' +
+          '<span class="age">' + (picked.live ? 'Aktuelle Stadtansicht · ' : 'Zuletzt gesehen · ') + M.formatAge(d.updatedAt, now) + '</span>' +
+        '</div>' +
+        (busy.length ? busy.map(function (b) {
+          var t = timeLeft(b.completed || d.endUpgradeTime, now);
+          var when = !t ? '' : t === 'gleich fertig' ? ' · gleich fertig' : ' · fertig in ' + t;
+          return '<p class="busy-line">⚒ ' + esc(b.name) + ' → Stufe ' + (b.level + 1) + when + '</p>';
+        }).join('') : (d.own !== false ? '<p class="hint small">Gerade wird nichts ausgebaut.</p>' : '')) +
+        '<div class="btn-row">' +
+          (d.islandId ? '<button type="button" class="btn" data-action="game" data-sel="" data-href="?view=island&islandId=' + esc(encodeURIComponent(d.islandId)) + '">🏝 Zur Insel</button>' : '') +
+          (!picked.live ? '<button type="button" class="btn" data-action="game" data-sel="" data-href="?view=city&cityId=' + esc(encodeURIComponent(d.id)) + '">Stadt öffnen</button>' : '') +
+        '</div>' +
+      '</section>';
+    var grid = '<div class="b-grid">' + list.map(function (b) { return tile(b, d, picked.live, now); }).join('') +
+      (d.own !== false ? (d.free || []).map(function (f) { return freeTile(f, d, picked.live); }).join('') : '') + '</div>';
+    return head + grid;
+  }
+
+  return { render: render, ICONS: ICONS };
+})();
+
+// ---- src/features/island.js ----
+/*
+ * Inselansicht als Liste: Sägewerk, Luxusgut, Wunder und alle Städte mit
+ * Spieler, Allianz und Status. Ein Tipp löst denselben Klick aus wie auf der
+ * Inselkarte (oder öffnet den normalen Spiel-Link). Nur Anzeige.
+ */
+IKM.island = (function () {
+  'use strict';
+
+  var M = IKM.model;
+  var esc = function (s) { return IKM.ui.esc(s); };
+  var TG = { 1: ['wine', 'Weinberg'], 2: ['marble', 'Steinbruch'], 3: ['crystal', 'Kristallmine'], 4: ['sulfur', 'Schwefelgrube'] };
+  var STATE = { inactive: 'inaktiv', vacation: 'Urlaub', banned: 'gesperrt' };
+
+  function feature(icon, title, level, sel, href) {
+    return '<button type="button" class="b-tile" data-action="game" data-sel="' + esc(sel) + '" data-href="' + esc(href) + '">' +
+      '<span class="b-icon" aria-hidden="true">' + icon + '</span>' +
+      '<span class="b-text"><span class="b-name">' + esc(title) + '</span></span>' +
+      '<span class="b-level" aria-label="Stufe">' + (level || '–') + '</span></button>';
+  }
+
+  function cityRow(c, d, live) {
+    var sel = live ? '#js_cityLocation' + c.slot + 'Link|#cityLocation' + c.slot + ' a' : '';
+    var href = c.own ? '?view=city&cityId=' + encodeURIComponent(c.id) :
+      '?view=island&islandId=' + encodeURIComponent(d.id) + '&cityId=' + encodeURIComponent(c.id);
+    var state = c.state && STATE[c.state] !== undefined ? STATE[c.state] : c.state;
+    return '<button type="button" class="i-row' + (c.own ? ' own' : '') + (c.state ? ' st-' + esc(c.state) : '') + '"' +
+      ' data-action="game" data-sel="' + esc(sel) + '" data-href="' + esc(href) + '">' +
+      '<span class="b-level small" aria-label="Stadtgröße">' + (c.level || '–') + '</span>' +
+      '<span class="i-text"><span class="b-name">' + esc(c.name) + (c.own ? ' <span class="badge">meine</span>' : '') + '</span>' +
+        '<span class="i-owner">' + esc(c.ownerName || '') + (c.allyTag ? ' <b>[' + esc(c.allyTag) + ']</b>' : '') +
+        (state ? ' <span class="state">' + esc(state) + '</span>' : '') + '</span></span>' +
+      '<span class="chev" aria-hidden="true">›</span></button>';
+  }
+
+  function render(world, settings, now, ctx) {
+    var d = world.screens && world.screens.island;
+    if (!d) return '<p class="hint big">Öffne im Spiel einmal eine Insel, dann erscheinen hier alle Städte als Liste.</p>';
+    var live = ctx.background === 'island';
+    var tg = TG[d.tradegood] || ['', 'Luxusgut'];
+    var cities = d.slots.slice().sort(function (a, b) { return (b.own ? 1 : 0) - (a.own ? 1 : 0) || a.slot - b.slot; });
+    return '' +
+      '<section class="card city-head">' +
+        '<div class="card-head">' +
+          '<span class="city-name plain">🏝 ' + esc(d.name) + '</span>' +
+          '<span class="coords">' + esc(d.coords) + '</span>' +
+          '<span class="age">' + (live ? 'Aktuelle Inselansicht · ' : 'Zuletzt gesehen · ') + M.formatAge(d.updatedAt, now) +
+            ' · ' + d.slots.length + ' Städte, ' + d.free + ' frei</span>' +
+        '</div>' +
+        (!live ? '<div class="btn-row"><button type="button" class="btn" data-action="game" data-sel="" data-href="?view=island&islandId=' +
+          esc(encodeURIComponent(d.id)) + '">Insel öffnen</button></div>' : '') +
+      '</section>' +
+      '<div class="b-grid">' +
+        feature('🌲', 'Sägewerk', d.resourceLevel, live ? '#islandresource a' : '',
+          '?view=resource&type=resource&islandId=' + encodeURIComponent(d.id)) +
+        feature('<i class="dot big dot-' + tg[0] + '"></i>', tg[1], d.tradegoodLevel, live ? '#islandtradegood a' : '',
+          '?view=tradegood&type=' + encodeURIComponent(d.tradegood || '') + '&islandId=' + encodeURIComponent(d.id)) +
+        (d.wonder ? feature('🗿', d.wonderName || 'Wunder', d.wonderLevel, live ? '#islandwonder a' : '',
+          '?view=wonder&islandId=' + encodeURIComponent(d.id)) : '') +
+      '</div>' +
+      '<section class="card list-card">' + (cities.length ? cities.map(function (c) { return cityRow(c, d, live); }).join('') :
+        '<p class="hint">Keine Städte auf dieser Insel.</p>') + '</section>';
+  }
+
+  return { render: render };
 })();
 
 // ---- src/features/resources.js ----
@@ -956,8 +1473,9 @@ IKM.ui = (function () {
   'use strict';
 
   var M = IKM.model;
-  var host, shadow, layer, fab, panel, content, banner, tabs;
-  var state = { open: false, tab: 'resources', copyStatus: '', confirmReset: false, debugText: '' };
+  var host, shadow, layer, fab, panel, content, banner, tabs, chip, title;
+  var state = { open: false, tab: 'resources', copyStatus: '', confirmReset: false, debugText: '', lastBg: null };
+  var BG_TABS = { city: 'city', island: 'island' };
   var settings;
   var tickTimer = null;
 
@@ -977,16 +1495,19 @@ IKM.ui = (function () {
     shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = '<style>' + IKM.css + '</style>' +
       '<div class="layer">' +
+        '<button class="gold-chip" type="button" data-action="gold" aria-label="Gold"></button>' +
         '<button class="fab" type="button" aria-label="Ikariam Mobile öffnen">' + ICON + '<i class="alert-dot"></i></button>' +
-        '<div class="panel" role="dialog" aria-label="Ikariam Mobile">' +
-          '<div class="topbar"><h1>Übersicht</h1>' +
+        '<div class="panel" role="dialog" aria-label="Ikariam Mobile" lang="de">' +
+          '<div class="topbar"><h1 data-action="gold">Übersicht</h1>' +
             '<button class="icon-btn" type="button" data-action="close" aria-label="Schließen">✕</button></div>' +
           '<div class="alert-banner" role="alert"><span>⚠ Angriff gemeldet!</span>' +
             '<a href="?view=militaryAdvisor" data-close>Militärberater öffnen</a></div>' +
           '<div class="tabs" role="tablist">' +
-            '<button class="tab" role="tab" data-tab="resources">Ressourcen</button>' +
+            '<button class="tab" role="tab" data-tab="city">Stadt</button>' +
+            '<button class="tab" role="tab" data-tab="island">Insel</button>' +
+            '<button class="tab" role="tab" data-tab="resources">Lager</button>' +
             '<button class="tab" role="tab" data-tab="military">Militär</button>' +
-            '<button class="tab" role="tab" data-tab="settings">Einstellungen</button>' +
+            '<button class="tab narrow" role="tab" data-tab="settings" aria-label="Einstellungen">⚙</button>' +
           '</div>' +
           '<div class="content"></div>' +
         '</div>' +
@@ -999,6 +1520,8 @@ IKM.ui = (function () {
     content = shadow.querySelector('.content');
     banner = shadow.querySelector('.alert-banner');
     tabs = shadow.querySelectorAll('.tab');
+    chip = shadow.querySelector('.gold-chip');
+    title = shadow.querySelector('.topbar h1');
 
     fab.addEventListener('click', function () { setOpen(true); });
     shadow.addEventListener('click', onClick);
@@ -1028,7 +1551,10 @@ IKM.ui = (function () {
   function applySettings() {
     layer.setAttribute('data-theme', settings.theme);
     fab.classList.toggle('left', settings.fabSide === 'left');
+    chip.classList.toggle('left', settings.fabSide === 'left');
+    layer.classList.toggle('no-chip', !settings.goldChip);
     IKM.viewport.setFit(!!settings.fitViewport);
+    IKM.viewport.setFill(!!settings.fillBlank);
     setTimeout(position, 350);
   }
 
@@ -1037,6 +1563,12 @@ IKM.ui = (function () {
     layer.classList.toggle('open', open);
     clearInterval(tickTimer);
     if (open) {
+      // Beim Öffnen passend zur Spielansicht: Stadt -> Gebäude, Insel -> Städte.
+      var bg = IKM.capture.backgroundId();
+      if (bg !== state.lastBg) {
+        state.lastBg = bg;
+        if (BG_TABS[bg]) state.tab = BG_TABS[bg];
+      }
       position();
       render();
       tickTimer = setInterval(render, 30000); // Hochrechnung aktuell halten
@@ -1057,6 +1589,13 @@ IKM.ui = (function () {
     if (t.hasAttribute('data-close')) { setOpen(false); return; } // Link läuft normal weiter
     var action = t.getAttribute('data-action');
     if (action === 'close') setOpen(false);
+    else if (action === 'game') { e.preventDefault(); openGame(t.getAttribute('data-sel'), t.getAttribute('data-href')); }
+    else if (action === 'gold') {
+      state.tab = 'resources';
+      state.lastBg = IKM.capture.backgroundId();
+      if (!state.open) setOpen(true); else render();
+      content.scrollTop = 0;
+    }
     else if (action === 'copy-debug') copyDebug();
     else if (action === 'share-debug') shareDebug();
     else if (action === 'reset') {
@@ -1079,6 +1618,23 @@ IKM.ui = (function () {
     IKM.storage.saveSettings(settings);
     applySettings();
     render();
+  }
+
+  /**
+   * Tipp auf einen Eintrag: Panel schließen und dasselbe tun wie ein Tipp auf
+   * der Spielkarte (Klick auf das Original-Element). Gibt es das Element nicht,
+   * wird der normale Spiel-Link geöffnet. Das ist immer eine Aktion des Spielers.
+   */
+  function openGame(sel, href) {
+    setOpen(false);
+    var el = null;
+    (sel || '').split('|').some(function (q) {
+      if (!q) return false;
+      try { el = document.querySelector(q); } catch (err) { el = null; }
+      return !!el;
+    });
+    if (el) { el.click(); return; }
+    if (href) location.href = href;
   }
 
   function copyDebug() {
@@ -1127,6 +1683,12 @@ IKM.ui = (function () {
         '<label class="setting"><span class="label">Seite an Bildschirmbreite anpassen' +
           '<small>Die ganze Spielseite passt ohne seitliches Scrollen auf den Bildschirm.</small></span>' +
           '<span class="switch"><input type="checkbox" data-setting="fitViewport"' + (settings.fitViewport ? ' checked' : '') + '><span></span></span></label>' +
+        '<label class="setting"><span class="label">Weißen Rand füllen' +
+          '<small>Beim Rauszoomen ist unter dem Spiel dunkler Hintergrund statt Weiß.</small></span>' +
+          '<span class="switch"><input type="checkbox" data-setting="fillBlank"' + (settings.fillBlank ? ' checked' : '') + '><span></span></span></label>' +
+        '<label class="setting"><span class="label">Gold am Button anzeigen' +
+          '<small>Goldbestand und Bilanz pro Stunde über dem runden Button.</small></span>' +
+          '<span class="switch"><input type="checkbox" data-setting="goldChip"' + (settings.goldChip ? ' checked' : '') + '><span></span></span></label>' +
         '<label class="setting"><span class="label">Darstellung</span>' +
           '<select data-setting="theme">' + opt('auto', 'Automatisch', settings.theme) + opt('light', 'Hell', settings.theme) + opt('dark', 'Dunkel', settings.theme) + '</select></label>' +
         '<label class="setting"><span class="label">Als veraltet markieren nach</span>' +
@@ -1156,13 +1718,20 @@ IKM.ui = (function () {
     var alert = world && world.alert && world.alert.active;
     fab.classList.toggle('has-alert', !!alert);
     banner.classList.toggle('show', !!alert);
+    var now = Date.now();
+    var g = IKM.gold.summary(world, now);
+    chip.innerHTML = g ? '<span>🪙 ' + esc(g.amountText) + '</span>' + (g.netText ? '<span class="rate ' + g.netClass + '">' + esc(g.netText) + '</span>' : '') : '';
+    chip.classList.toggle('show', !!g);
+    title.innerHTML = g ? '🪙 ' + M.formatNumber(g.amount) + (g.netText ? ' <span class="rate ' + g.netClass + '">' + esc(g.netText) + '</span>' : '') : 'Übersicht';
     if (!state.open) return;
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].setAttribute('aria-selected', tabs[i].getAttribute('data-tab') === state.tab ? 'true' : 'false');
     }
-    var now = Date.now();
     var scroll = content.scrollTop;
-    if (state.tab === 'resources') content.innerHTML = IKM.resources.render(world, settings, now, IKM.capture.currentCityId());
+    var ctx = { background: IKM.capture.backgroundId(), currentCityId: IKM.capture.currentCityId() };
+    if (state.tab === 'city') content.innerHTML = IKM.city.render(world, settings, now, ctx);
+    else if (state.tab === 'island') content.innerHTML = IKM.island.render(world, settings, now, ctx);
+    else if (state.tab === 'resources') content.innerHTML = IKM.gold.card(world, now) + IKM.resources.render(world, settings, now, ctx.currentCityId);
     else if (state.tab === 'military') content.innerHTML = IKM.military.render(world, settings, now);
     else content.innerHTML = renderSettings();
     content.scrollTop = scroll;

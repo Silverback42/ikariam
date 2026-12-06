@@ -114,8 +114,34 @@ IKM.model = (function () {
     return 'vor ' + Math.floor(h / 24) + ' T';
   }
 
+  /** Kurzform für knappe Anzeigen: 950, 12,3 Tsd, 1,25 Mio. */
+  function formatCompact(n) {
+    n = num(n);
+    var a = Math.abs(n), sign = n < 0 ? '-' : '';
+    var fmt = function (v, d) { return v.toFixed(d).replace(/\.0+$/, '').replace('.', ','); };
+    if (a >= 1e6) return sign + fmt(a / 1e6, a >= 1e8 ? 0 : 2) + ' Mio';
+    if (a >= 1e4) return sign + fmt(a / 1e3, a >= 1e5 ? 0 : 1) + ' Tsd';
+    return formatNumber(n);
+  }
+
+  /** Hochgerechneter Goldbestand (nie unter 0). */
+  function projectGold(gold, now) {
+    if (!gold || gold.amount === null || gold.amount === undefined) return null;
+    var hours = Math.max(0, (now - num(gold.updatedAt)) / HOUR);
+    return Math.max(0, Math.floor(num(gold.amount) + num(gold.net) * hours));
+  }
+
+  /** Stunden, bis das Gold aufgebraucht ist. null = Bilanz nicht negativ. */
+  function goldHoursLeft(gold, now) {
+    if (!gold || !(num(gold.net) < 0)) return null;
+    return projectGold(gold, now) / -num(gold.net);
+  }
+
   return {
     RESOURCES: RESOURCES,
+    formatCompact: formatCompact,
+    projectGold: projectGold,
+    goldHoursLeft: goldHoursLeft,
     LABELS: LABELS,
     num: num,
     netRate: netRate,

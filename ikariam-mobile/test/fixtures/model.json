@@ -8,6 +8,12 @@
   "tradegoodProduction": 0.25,
   "producedTradegood": "2",
   "wineSpendings": 1260,
+  "gold": "1234567.25",
+  "income": 4200,
+  "upkeep": -1500,
+  "scientistsUpkeep": -800,
+  "godGoldResult": 0,
+  "badTaxAccountant": 0,
   "isOwnCity": true,
   "requestTime": 1764100000,
   "relatedCityData": {
