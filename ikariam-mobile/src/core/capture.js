@@ -104,6 +104,138 @@ IKM.capture = (function () {
     return { active: /alert/i.test(cls), cls: cls };
   }
 
+  /* ------------------------------------------------------- Gold */
+
+  /**
+   * Goldbilanz aus ikariam.model bzw. headerData. Felder wie bei Ikariam:
+   * gold (Bestand), income (Einnahmen), upkeep (Unterhalt, negativ),
+   * scientistsUpkeep (Forscher, negativ), godGoldResult, badTaxAccountant.
+   * Alle Raten pro Stunde. null, wenn nichts davon enthalten ist.
+   */
+  function normalizeGold(src) {
+    if (!isObj(src)) return null;
+    var has = ['gold', 'income', 'upkeep', 'scientistsUpkeep'].some(function (k) { return src[k] !== undefined && src[k] !== null; });
+    if (!has) return null;
+    var g = {
+      amount: src.gold !== undefined && src.gold !== null ? M.num(src.gold) : null,
+      income: M.num(src.income),
+      upkeep: M.num(src.upkeep),
+      scientists: M.num(src.scientistsUpkeep),
+      gods: M.num(src.godGoldResult),
+      badTax: M.num(src.badTaxAccountant)
+    };
+    g.hasRates = ['income', 'upkeep', 'scientistsUpkeep'].some(function (k) { return src[k] !== undefined && src[k] !== null; });
+    g.net = g.income + g.upkeep + g.scientists + g.gods + g.badTax;
+    return g;
+  }
+
+  /* ------------------------------------------------------- Stadt- und Inselansicht */
+
+  /** Erkennt die Daten der Stadtansicht (updateBackgroundData / backgroundView.screen.data). */
+  function isCityScreen(o) { return isObj(o) && Array.isArray(o.position) && o.id !== undefined; }
+  /** Erkennt die Daten der Inselansicht. */
+  function isIslandScreen(o) {
+    return isObj(o) && Array.isArray(o.cities) && (o.xCoord !== undefined || o.resourceLevel !== undefined || o.tradegood !== undefined);
+  }
+
+  /** Sucht (begrenzt tief) das erste Objekt, auf das `pred` zutrifft. */
+  function findWhere(root, pred, depth) {
+    if (depth === undefined) depth = 6;
+    if (!root || typeof root !== 'object' || depth < 0) return null;
+    if (pred(root)) return root;
+    var keys = Object.keys(root);
+    for (var i = 0; i < keys.length; i++) {
+      var found = findWhere(root[keys[i]], pred, depth - 1);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function str(v) { return v === undefined || v === null ? '' : String(v).trim(); }
+  function decode(s) {
+    s = str(s);
+    if (s.indexOf('&') === -1) return s;
+    return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+  }
+
+  /**
+   * Stadtansicht -> { id, name, islandId, ..., buildings: [...], free: [...] }.
+   * building enthält bei Baustellen den Zusatz "constructionSite", leere Plätze
+   * heißen "buildingGround <typ>" (wie in Ikariam).
+   */
+  function normalizeCityScreen(d) {
+    if (!isCityScreen(d)) return null;
+    var buildings = [];
+    var free = [];
+    d.position.forEach(function (p, i) {
+      if (!isObj(p)) return;
+      var b = str(p.building);
+      if (!b || /buildingGround/.test(b) || (p.level === undefined && !p.name)) {
+        free.push({ pos: i, ground: b.replace('buildingGround', '').trim() || 'land' });
+        return;
+      }
+      var busy = /constructionSite/.test(b) || !!p.isBusy;
+      var type = b.replace('constructionSite', '').trim().split(/\s+/)[0];
+      buildings.push({
+        pos: i,
+        type: type,
+        name: decode(p.name) || type,
+        level: M.num(p.level),
+        busy: busy,
+        canUpgrade: p.canUpgrade === undefined ? null : !!p.canUpgrade,
+        maxLevel: !!p.isMaxLevel,
+        completed: M.num(p.completed) || null
+      });
+    });
+    var end = M.num(d.endUpgradeTime);
+    return {
+      id: str(d.id),
+      name: decode(d.name),
+      ownerId: str(d.ownerId),
+      ownerName: decode(d.ownerName),
+      islandId: str(d.islandId),
+      islandName: decode(d.islandName),
+      coords: d.islandXCoord !== undefined ? '[' + str(d.islandXCoord) + ':' + str(d.islandYCoord) + ']' : '',
+      endUpgradeTime: end > 0 ? end : null,
+      buildings: buildings,
+      free: free
+    };
+  }
+
+  /** Inselansicht -> { id, name, x, y, Rohstoff-/Luxus-/Wunderstufen, slots: [...] }. */
+  function normalizeIslandScreen(d) {
+    if (!isIslandScreen(d)) return null;
+    var slots = [];
+    var free = 0;
+    d.cities.forEach(function (c, i) {
+      if (!isObj(c)) return;
+      if (c.type !== 'city') { free++; return; }
+      slots.push({
+        slot: i,
+        id: str(c.id),
+        name: decode(c.name),
+        level: M.num(c.level),
+        ownerId: str(c.ownerId || c.Id),
+        ownerName: decode(c.ownerName || c.Name),
+        allyTag: decode(c.ownerAllyTag || c.AllyTag),
+        state: str(c.state)
+      });
+    });
+    return {
+      id: str(d.id),
+      name: decode(d.name),
+      coords: d.xCoord !== undefined ? '[' + str(d.xCoord) + ':' + str(d.yCoord) + ']' : '',
+      tradegood: M.num(d.tradegood) || null,
+      resourceLevel: M.num(d.resourceLevel),
+      tradegoodLevel: M.num(d.tradegoodLevel),
+      wonder: str(d.wonder),
+      wonderName: decode(d.wonderName),
+      wonderLevel: M.num(d.wonderLevel),
+      slots: slots,
+      free: free
+    };
+  }
+
   /* ------------------------------------------------------- Militär-Tabellen */
 
   function textOf(el) { return (el && el.textContent || '').replace(/\s+/g, ' ').trim(); }
@@ -223,6 +355,27 @@ IKM.capture = (function () {
     return null;
   }
 
+  /** Hintergrundansicht: 'city', 'island', 'worldmap_iso' … */
+  function backgroundId() {
+    try {
+      var bv = window.ikariam && window.ikariam.backgroundView;
+      if (bv && bv.id) return String(bv.id);
+    } catch (e) { /* ignorieren */ }
+    return document.body ? document.body.id || null : null;
+  }
+
+  function screenData() {
+    try {
+      var bv = window.ikariam && window.ikariam.backgroundView;
+      return bv && bv.screen && bv.screen.data ? bv.screen.data : null;
+    } catch (e) { return null; }
+  }
+
+  function readDomGold() {
+    var n = domNumber('js_GlobalMenu_gold');
+    return n === null ? null : n;
+  }
+
   function currentViewId() {
     try {
       var tv = window.ikariam && window.ikariam.templateView;
@@ -291,6 +444,50 @@ IKM.capture = (function () {
     return true;
   }
 
+  function applyGold(world, g, domAmount) {
+    if (!g && (domAmount === null || domAmount === undefined)) return false;
+    var cur = world.gold || {};
+    var out = {
+      amount: g && g.amount !== null ? g.amount : (domAmount !== null && domAmount !== undefined ? domAmount : cur.amount),
+      income: g && g.hasRates ? g.income : cur.income,
+      upkeep: g && g.hasRates ? g.upkeep : cur.upkeep,
+      scientists: g && g.hasRates ? g.scientists : cur.scientists,
+      gods: g && g.hasRates ? g.gods : cur.gods,
+      badTax: g && g.hasRates ? g.badTax : cur.badTax,
+      net: g && g.hasRates ? g.net : cur.net,
+      updatedAt: Date.now()
+    };
+    if (out.amount === undefined || out.amount === null) return false;
+    world.gold = out;
+    return true;
+  }
+
+  function ownIds(world) { return world.order || []; }
+
+  /** Speichert Stadt- bzw. Inselansicht (die zuletzt gesehene) und die Gebäude eigener Städte. */
+  function applyScreen(world, kind, data) {
+    if (!data) return false;
+    data.updatedAt = Date.now();
+    world.screens = world.screens || {};
+    if (kind === 'city') {
+      data.own = ownIds(world).indexOf(data.id) !== -1;
+      world.screens.city = data;
+      if (data.own) {
+        var c = world.cities[data.id] || { id: data.id, name: data.name };
+        c.buildings = { list: data.buildings, free: data.free, endUpgradeTime: data.endUpgradeTime, updatedAt: data.updatedAt };
+        if (data.islandId) c.islandId = data.islandId;
+        world.cities[data.id] = c;
+      }
+    } else {
+      var own = ownIds(world);
+      var avatar = '';
+      try { avatar = String(window.ikariam.model.avatarId || ''); } catch (e) { avatar = ''; }
+      data.slots.forEach(function (s) { s.own = own.indexOf(s.id) !== -1 || (!!avatar && s.ownerId === avatar); });
+      world.screens.island = data;
+    }
+    return true;
+  }
+
   function applyAlert(world, a) {
     if (!a) return;
     world.alert = { active: a.active, cls: a.cls, updatedAt: Date.now() };
@@ -322,6 +519,11 @@ IKM.capture = (function () {
         if (h) applyHeader(world, h, dom);
         else applyCityList(world, normalizeCityList(m.relatedCityData).cities);
       }
+      applyGold(world, m ? normalizeGold(m) : null, readDomGold());
+      var bg = backgroundId();
+      var sd = screenData();
+      if (bg === 'city' || isCityScreen(sd)) applyScreen(world, 'city', normalizeCityScreen(sd));
+      else if (bg === 'island' || isIslandScreen(sd)) applyScreen(world, 'island', normalizeIslandScreen(sd));
       applyAlert(world, readDomAlert());
       if (currentViewId() === 'cityMilitary' || document.getElementById('cityMilitary')) {
         var root = document.getElementById('cityMilitary') || document;
@@ -343,6 +545,12 @@ IKM.capture = (function () {
           changed = applyHeader(world, h, null) || changed;
         }
       }
+      var goldSrc = findWithKey(payload, 'income') || findWithKey(payload, 'gold');
+      if (goldSrc) changed = applyGold(world, normalizeGold(goldSrc), null) || changed;
+      var cityScreen = findWhere(payload, isCityScreen);
+      if (cityScreen) changed = applyScreen(world, 'city', normalizeCityScreen(cityScreen)) || changed;
+      var islandScreen = findWhere(payload, isIslandScreen);
+      if (islandScreen) changed = applyScreen(world, 'island', normalizeIslandScreen(islandScreen)) || changed;
       var adv = findWithKey(payload, 'advisors');
       if (adv && isObj(adv.advisors) && adv.advisors.military) {
         var mc = adv.advisors.military;
@@ -390,7 +598,8 @@ IKM.capture = (function () {
 
   function pickModel(m) {
     var keys = ['currentResources', 'maxResources', 'resourceProduction', 'tradegoodProduction',
-      'producedTradegood', 'wineSpendings', 'relatedCityData', 'isOwnCity', 'requestTime', 'serverTime'];
+      'producedTradegood', 'wineSpendings', 'relatedCityData', 'isOwnCity', 'requestTime', 'serverTime',
+      'gold', 'income', 'upkeep', 'scientistsUpkeep', 'godGoldResult', 'badTaxAccountant', 'avatarId'];
     var out = {};
     keys.forEach(function (k) { if (m[k] !== undefined) out[k] = m[k]; });
     out._alleSchluessel = Object.keys(m);
@@ -422,6 +631,9 @@ IKM.capture = (function () {
       version: IKM.VERSION,
       host: location.hostname,
       view: currentViewId(),
+      background: backgroundId(),
+      backgroundDaten: sanitize(screenData()),
+      goldDom: readDomGold(),
       userAgent: navigator.userAgent,
       at: new Date().toISOString(),
       gespeichert: world,
@@ -443,6 +655,7 @@ IKM.capture = (function () {
     handlePayload: handlePayload,
     getWorld: function () { return world; },
     currentCityId: selectedCityId,
+    backgroundId: backgroundId,
     resetWorld: function () { IKM.storage.clearWorld(); world = IKM.storage.loadWorld(); emit(); },
     onChange: function (cb) { listeners.push(cb); },
     debugExport: debugExport,
@@ -452,6 +665,9 @@ IKM.capture = (function () {
     alertFromClass: alertFromClass,
     parseMilitary: parseMilitary,
     findWithKey: findWithKey,
+    normalizeGold: normalizeGold,
+    normalizeCityScreen: normalizeCityScreen,
+    normalizeIslandScreen: normalizeIslandScreen,
     sanitize: sanitize
   };
 })();

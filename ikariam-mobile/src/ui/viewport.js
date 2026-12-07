@@ -34,8 +34,36 @@ IKM.viewport = (function () {
       (document.head || document.documentElement).appendChild(meta);
     }
     var w = pageWidth();
-    var content = 'width=' + w + ', user-scalable=yes';
-    if (meta.getAttribute('content') !== content) meta.setAttribute('content', content);
+    // Nicht weiter rauszoomen lassen als „ganze Breite“: dahinter liegt nur leere Fläche.
+    var s = Math.min(1, deviceWidth() / w);
+    var sc = (Math.ceil(s * 1000) / 1000).toString(); // aufrunden, sonst wird die Seite 1px breiter
+    var content = 'width=' + w + ', initial-scale=' + sc + ', minimum-scale=' + sc + ', user-scalable=yes';
+    if (meta.getAttribute('content') !== content) {
+      meta.setAttribute('content', content);
+      // Ikariam passt die Höhe der Kartenansicht beim resize-Ereignis an.
+      setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) { /* alt */ } }, 50);
+    }
+  }
+
+  /* ---- Weißen Bereich füllen ---------------------------------------------
+   * Das Spiel ist im Querformat gebaut. Im Hochformat (vor allem rausgezoomt)
+   * endet die Seite, bevor der Bildschirm endet, und darunter ist es weiß.
+   * Wir färben den Seitenhintergrund dunkel und ziehen html/body auf volle Höhe.
+   */
+  var FILL_ID = 'ikariam-mobile-fill';
+  var FILL_CSS = 'html{background:#1c1610 !important;min-height:100%;}' +
+    'body{min-height:100%;}';
+
+  function setFill(on) {
+    var el = document.getElementById(FILL_ID);
+    if (on && !el) {
+      el = document.createElement('style');
+      el.id = FILL_ID;
+      el.textContent = FILL_CSS;
+      (document.head || document.documentElement).appendChild(el);
+    } else if (!on && el) {
+      el.parentNode.removeChild(el);
+    }
   }
 
   function schedule() {
@@ -90,5 +118,5 @@ IKM.viewport = (function () {
     };
   }
 
-  return { setFit: setFit, visible: visible, pageWidth: pageWidth };
+  return { setFit: setFit, setFill: setFill, visible: visible, pageWidth: pageWidth };
 })();

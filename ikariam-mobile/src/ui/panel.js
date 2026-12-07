@@ -6,8 +6,9 @@ IKM.ui = (function () {
   'use strict';
 
   var M = IKM.model;
-  var host, shadow, layer, fab, panel, content, banner, tabs;
-  var state = { open: false, tab: 'resources', copyStatus: '', confirmReset: false, debugText: '' };
+  var host, shadow, layer, fab, panel, content, banner, tabs, chip, title;
+  var state = { open: false, tab: 'resources', copyStatus: '', confirmReset: false, debugText: '', lastBg: null };
+  var BG_TABS = { city: 'city', island: 'island' };
   var settings;
   var tickTimer = null;
 
@@ -27,16 +28,19 @@ IKM.ui = (function () {
     shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = '<style>' + IKM.css + '</style>' +
       '<div class="layer">' +
+        '<button class="gold-chip" type="button" data-action="gold" aria-label="Gold"></button>' +
         '<button class="fab" type="button" aria-label="Ikariam Mobile öffnen">' + ICON + '<i class="alert-dot"></i></button>' +
-        '<div class="panel" role="dialog" aria-label="Ikariam Mobile">' +
-          '<div class="topbar"><h1>Übersicht</h1>' +
+        '<div class="panel" role="dialog" aria-label="Ikariam Mobile" lang="de">' +
+          '<div class="topbar"><h1 data-action="gold">Übersicht</h1>' +
             '<button class="icon-btn" type="button" data-action="close" aria-label="Schließen">✕</button></div>' +
           '<div class="alert-banner" role="alert"><span>⚠ Angriff gemeldet!</span>' +
             '<a href="?view=militaryAdvisor" data-close>Militärberater öffnen</a></div>' +
           '<div class="tabs" role="tablist">' +
-            '<button class="tab" role="tab" data-tab="resources">Ressourcen</button>' +
+            '<button class="tab" role="tab" data-tab="city">Stadt</button>' +
+            '<button class="tab" role="tab" data-tab="island">Insel</button>' +
+            '<button class="tab" role="tab" data-tab="resources">Lager</button>' +
             '<button class="tab" role="tab" data-tab="military">Militär</button>' +
-            '<button class="tab" role="tab" data-tab="settings">Einstellungen</button>' +
+            '<button class="tab narrow" role="tab" data-tab="settings" aria-label="Einstellungen">⚙</button>' +
           '</div>' +
           '<div class="content"></div>' +
         '</div>' +
@@ -49,6 +53,8 @@ IKM.ui = (function () {
     content = shadow.querySelector('.content');
     banner = shadow.querySelector('.alert-banner');
     tabs = shadow.querySelectorAll('.tab');
+    chip = shadow.querySelector('.gold-chip');
+    title = shadow.querySelector('.topbar h1');
 
     fab.addEventListener('click', function () { setOpen(true); });
     shadow.addEventListener('click', onClick);
@@ -78,7 +84,10 @@ IKM.ui = (function () {
   function applySettings() {
     layer.setAttribute('data-theme', settings.theme);
     fab.classList.toggle('left', settings.fabSide === 'left');
+    chip.classList.toggle('left', settings.fabSide === 'left');
+    layer.classList.toggle('no-chip', !settings.goldChip);
     IKM.viewport.setFit(!!settings.fitViewport);
+    IKM.viewport.setFill(!!settings.fillBlank);
     setTimeout(position, 350);
   }
 
@@ -87,6 +96,12 @@ IKM.ui = (function () {
     layer.classList.toggle('open', open);
     clearInterval(tickTimer);
     if (open) {
+      // Beim Öffnen passend zur Spielansicht: Stadt -> Gebäude, Insel -> Städte.
+      var bg = IKM.capture.backgroundId();
+      if (bg !== state.lastBg) {
+        state.lastBg = bg;
+        if (BG_TABS[bg]) state.tab = BG_TABS[bg];
+      }
       position();
       render();
       tickTimer = setInterval(render, 30000); // Hochrechnung aktuell halten
@@ -107,6 +122,13 @@ IKM.ui = (function () {
     if (t.hasAttribute('data-close')) { setOpen(false); return; } // Link läuft normal weiter
     var action = t.getAttribute('data-action');
     if (action === 'close') setOpen(false);
+    else if (action === 'game') { e.preventDefault(); openGame(t.getAttribute('data-sel'), t.getAttribute('data-href')); }
+    else if (action === 'gold') {
+      state.tab = 'resources';
+      state.lastBg = IKM.capture.backgroundId();
+      if (!state.open) setOpen(true); else render();
+      content.scrollTop = 0;
+    }
     else if (action === 'copy-debug') copyDebug();
     else if (action === 'share-debug') shareDebug();
     else if (action === 'reset') {
@@ -129,6 +151,23 @@ IKM.ui = (function () {
     IKM.storage.saveSettings(settings);
     applySettings();
     render();
+  }
+
+  /**
+   * Tipp auf einen Eintrag: Panel schließen und dasselbe tun wie ein Tipp auf
+   * der Spielkarte (Klick auf das Original-Element). Gibt es das Element nicht,
+   * wird der normale Spiel-Link geöffnet. Das ist immer eine Aktion des Spielers.
+   */
+  function openGame(sel, href) {
+    setOpen(false);
+    var el = null;
+    (sel || '').split('|').some(function (q) {
+      if (!q) return false;
+      try { el = document.querySelector(q); } catch (err) { el = null; }
+      return !!el;
+    });
+    if (el) { el.click(); return; }
+    if (href) location.href = href;
   }
 
   function copyDebug() {
@@ -177,6 +216,12 @@ IKM.ui = (function () {
         '<label class="setting"><span class="label">Seite an Bildschirmbreite anpassen' +
           '<small>Die ganze Spielseite passt ohne seitliches Scrollen auf den Bildschirm.</small></span>' +
           '<span class="switch"><input type="checkbox" data-setting="fitViewport"' + (settings.fitViewport ? ' checked' : '') + '><span></span></span></label>' +
+        '<label class="setting"><span class="label">Weißen Rand füllen' +
+          '<small>Beim Rauszoomen ist unter dem Spiel dunkler Hintergrund statt Weiß.</small></span>' +
+          '<span class="switch"><input type="checkbox" data-setting="fillBlank"' + (settings.fillBlank ? ' checked' : '') + '><span></span></span></label>' +
+        '<label class="setting"><span class="label">Gold am Button anzeigen' +
+          '<small>Goldbestand und Bilanz pro Stunde über dem runden Button.</small></span>' +
+          '<span class="switch"><input type="checkbox" data-setting="goldChip"' + (settings.goldChip ? ' checked' : '') + '><span></span></span></label>' +
         '<label class="setting"><span class="label">Darstellung</span>' +
           '<select data-setting="theme">' + opt('auto', 'Automatisch', settings.theme) + opt('light', 'Hell', settings.theme) + opt('dark', 'Dunkel', settings.theme) + '</select></label>' +
         '<label class="setting"><span class="label">Als veraltet markieren nach</span>' +
@@ -206,13 +251,20 @@ IKM.ui = (function () {
     var alert = world && world.alert && world.alert.active;
     fab.classList.toggle('has-alert', !!alert);
     banner.classList.toggle('show', !!alert);
+    var now = Date.now();
+    var g = IKM.gold.summary(world, now);
+    chip.innerHTML = g ? '<span>🪙 ' + esc(g.amountText) + '</span>' + (g.netText ? '<span class="rate ' + g.netClass + '">' + esc(g.netText) + '</span>' : '') : '';
+    chip.classList.toggle('show', !!g);
+    title.innerHTML = g ? '🪙 ' + M.formatNumber(g.amount) + (g.netText ? ' <span class="rate ' + g.netClass + '">' + esc(g.netText) + '</span>' : '') : 'Übersicht';
     if (!state.open) return;
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].setAttribute('aria-selected', tabs[i].getAttribute('data-tab') === state.tab ? 'true' : 'false');
     }
-    var now = Date.now();
     var scroll = content.scrollTop;
-    if (state.tab === 'resources') content.innerHTML = IKM.resources.render(world, settings, now, IKM.capture.currentCityId());
+    var ctx = { background: IKM.capture.backgroundId(), currentCityId: IKM.capture.currentCityId() };
+    if (state.tab === 'city') content.innerHTML = IKM.city.render(world, settings, now, ctx);
+    else if (state.tab === 'island') content.innerHTML = IKM.island.render(world, settings, now, ctx);
+    else if (state.tab === 'resources') content.innerHTML = IKM.gold.card(world, now) + IKM.resources.render(world, settings, now, ctx.currentCityId);
     else if (state.tab === 'military') content.innerHTML = IKM.military.render(world, settings, now);
     else content.innerHTML = renderSettings();
     content.scrollTop = scroll;

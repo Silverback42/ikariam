@@ -18,7 +18,10 @@ mkdirSync(out, { recursive: true });
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const ORIGIN = 'https://s1-de.ikariam.gameforge.com';
 const model = JSON.parse(read('test/fixtures/model.json'));
-const page = read('test/fixtures/mock-page.html').replace('__MODEL__', JSON.stringify(model));
+const page = read('test/fixtures/mock-page.html')
+  .replace('__MODEL__', JSON.stringify(model))
+  .replace('__CITY__', read('test/fixtures/city-screen.json'));
+const islandResponse = JSON.stringify([['updateBackgroundData', JSON.parse(read('test/fixtures/island-screen.json'))]]);
 const script = read('dist/ikariam-mobile.user.js');
 const ajax = read('test/fixtures/ajax-update.json');
 const militaryHtml = read('test/fixtures/military.html');
@@ -43,6 +46,7 @@ async function run(colorScheme) {
     if (url.pathname === '/__ikariam-mobile.user.js') return route.fulfill({ body: script, contentType: 'text/javascript' });
     if (url.searchParams.get('mock') === 'switch') return route.fulfill({ body: ajax, contentType: 'application/json' });
     if (url.searchParams.get('mock') === 'military') return route.fulfill({ body: militaryResponse, contentType: 'application/json' });
+    if (url.searchParams.get('mock') === 'island') return route.fulfill({ body: islandResponse, contentType: 'application/json' });
     return route.fulfill({ body: page, contentType: 'text/html' });
   });
   await p.goto(ORIGIN + '/index.php');
@@ -62,10 +66,62 @@ async function run(colorScheme) {
     assert.ok(size >= 44, 'Button nur ' + size.toFixed(1) + 'px');
   });
 
+  await check(`[${colorScheme}] Gold steht über dem Button`, async () => {
+    const chip = root.locator('.gold-chip');
+    assert.ok(await chip.isVisible(), 'Gold-Chip fehlt');
+    const text = await chip.innerText();
+    assert.match(text, /1,23 Mio/);
+    assert.match(text, /\+1\.900\/Std/);
+  });
+
   await root.locator('.fab').click();
+  await check(`[${colorScheme}] In der Stadtansicht öffnet sich das Gebäude-Raster`, async () => {
+    await root.locator('.panel').waitFor({ state: 'visible' });
+    assert.equal(await root.locator('[data-tab="city"]').getAttribute('aria-selected'), 'true');
+    assert.equal(await root.locator('.b-tile:not(.free)').count(), 12);
+    assert.equal(await root.locator('.b-tile.free').count(), 2);
+    const wh = root.locator('.b-tile').filter({ hasText: 'Lagerhaus' });
+    assert.match(await wh.innerText(), /Ausbau/);
+    assert.match(await root.locator('.busy-line').innerText(), /Lagerhaus → Stufe 16/);
+    const noHScroll = await p.evaluate(() => {
+      const c = document.querySelector('#ikariam-mobile-root').shadowRoot.querySelector('.content');
+      return c.scrollWidth <= c.clientWidth + 1;
+    });
+    assert.ok(noHScroll, 'Raster scrollt seitlich');
+  });
+  await shot('7-stadt');
+
+  await check(`[${colorScheme}] Tipp auf ein Gebäude klickt das Gebäude im Spiel`, async () => {
+    await root.locator('.b-tile').filter({ hasText: 'Lagerhaus' }).click();
+    assert.equal(await p.evaluate(() => window.__clicked), 'pos4');
+    assert.ok(!(await root.locator('.panel').isVisible()), 'Panel sollte zu sein');
+  });
+
+  await check(`[${colorScheme}] Inselansicht wird zur Städteliste`, async () => {
+    await p.evaluate(() => window.mockAjax('/index.php?mock=island'));
+    await p.waitForTimeout(400);
+    await root.locator('.fab').click();
+    assert.equal(await root.locator('[data-tab="island"]').getAttribute('aria-selected'), 'true');
+    const rows = await root.locator('.i-row .b-name').allInnerTexts();
+    assert.deepEqual(rows.map((r) => r.replace(/\s*meine$/, '').trim()), ['Athen', 'Theben', 'Delos']);
+    assert.match(await root.locator('.i-row').nth(1).innerText(), /inaktiv/);
+    assert.match(await root.locator('.b-grid').innerText(), /Sägewerk[\s\S]*18/);
+  });
+  await shot('8-insel');
+
+  await check(`[${colorScheme}] Tipp auf eine Stadt klickt die Stadt auf der Insel`, async () => {
+    await root.locator('.i-row').filter({ hasText: 'Theben' }).click();
+    assert.equal(await p.evaluate(() => window.__clicked), 'loc2');
+  });
+
+  await root.locator('.fab').click();
+  await root.locator('[data-tab="resources"]').click();
   await check(`[${colorScheme}] Panel öffnet sich mit Ressourcen-Karten`, async () => {
     await root.locator('.panel').waitFor({ state: 'visible' });
-    const names = await root.locator('.card .city-name').allInnerTexts();
+    const gold = await root.locator('.gold-card').innerText();
+    assert.match(gold, /1\.234\.567/);
+    assert.match(gold, /Forscher/);
+    const names = await root.locator('.card:not(.gold-card) .city-name').allInnerTexts();
     assert.deepEqual(names.map((n) => n.replace(/\s*aktuell$/, '').trim()), ['Athen', 'Sparta', 'Korinth']);
     const athen = root.locator('.card').filter({ hasText: 'Athen' });
     assert.match(await athen.innerText(), /18\.250/);
@@ -79,6 +135,7 @@ async function run(colorScheme) {
     await p.evaluate(() => window.mockAjax('/index.php?mock=switch'));
     await p.waitForTimeout(400);
     await root.locator('.fab').click();
+    await root.locator('[data-tab="resources"]').click();
     const sparta = root.locator('.card').filter({ hasText: 'Sparta' });
     assert.match(await sparta.innerText(), /30\.500/);
     assert.match(await sparta.innerText(), /aktuell/);
@@ -111,6 +168,10 @@ async function run(colorScheme) {
   await shot('4-einstellungen');
 
   if (colorScheme === 'light') {
+    await check('Unter dem Spiel ist es nicht mehr weiß', async () => {
+      const bg = await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+      assert.notEqual(bg, 'rgb(255, 255, 255)');
+    });
     await check('Viewport-Schalter: kein seitliches Scrollen mehr', async () => {
       await root.locator('[data-setting="fitViewport"]').check();
       await p.waitForTimeout(600);
@@ -118,6 +179,7 @@ async function run(colorScheme) {
       assert.ok(after <= 1, 'immer noch ' + after + 'px seitlich scrollbar');
       const meta = await p.evaluate(() => document.querySelector('meta[name=viewport]')?.content);
       assert.match(meta || '', /^width=1100\b/, 'Viewport-Tag: ' + meta);
+      assert.match(meta || '', /minimum-scale=0\.3/, 'Rauszoomen nicht begrenzt: ' + meta);
     });
     await root.locator('[data-action="close"]').click();
     await p.waitForTimeout(300);

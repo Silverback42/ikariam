@@ -1,0 +1,13 @@
+{
+  "_hinweis": "Nachgestellt nach updateBackgroundData der Inselansicht (Feldnamen wie in ikabot). Mit echten Debug-Exporten abgleichen.",
+  "id": "555", "type": 2, "name": "Ithaka", "xCoord": "50", "yCoord": "50", "tradegood": 2,
+  "resourceLevel": "18", "tradegoodLevel": "14", "wonder": "5", "wonderLevel": "3", "wonderName": "Schmiede des Hephaistos",
+  "isOwnCityOnIsland": true,
+  "cities": [
+    { "type": "city", "name": "Athen", "id": 1001, "level": 17, "ownerId": "100001", "ownerName": "Felix", "ownerAllyId": 7, "ownerAllyTag": "OLY", "state": "", "viewAble": 1 },
+    { "type": "buildplace", "name": "Freier Bauplatz", "buildplace_type": "normal" },
+    { "type": "city", "name": "Theben", "id": 2002, "level": 9, "ownerId": "200002", "ownerName": "Kleon", "ownerAllyId": 0, "ownerAllyTag": "", "state": "inactive", "viewAble": 1 },
+    { "type": "city", "name": "Delos", "id": 2003, "level": 21, "ownerId": "200003", "ownerName": "Perikles", "ownerAllyTag": "SPQR", "state": "vacation", "viewAble": 1 },
+    { "type": "buildplace", "name": "Freier Bauplatz", "buildplace_type": "premium" }
+  ]
+}

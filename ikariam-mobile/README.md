@@ -2,6 +2,13 @@
 
 Eigene, fürs Handy gebaute Erweiterung für Ikariam. Sie zeigt auf einen Blick:
 
+- **Stadt**: alle Gebäude als Raster mit Stufe, Ausbau-Status und freien Bauplätzen, statt die breite
+  Stadtkarte hin und her zu schieben. Ein Tipp öffnet das Gebäude wie auf der Karte.
+- **Insel**: Sägewerk, Luxusgut, Wunder und alle Städte als Liste mit Spieler, Allianz und Status
+  (inaktiv/Urlaub). Ein Tipp wählt die Stadt wie auf der Inselkarte.
+- **Gold**: Bestand und Bilanz pro Stunde direkt über dem Button, im Panel die Aufschlüsselung
+  (Einnahmen, Unterhalt, Forscher) und „Gold reicht noch …“ bei negativer Bilanz.
+- **Kein weißer Rand** mehr unter dem (querformatigen) Spiel beim Rauszoomen.
 - **Ressourcen**: alle Städte als Karten mit Lagerbestand (hochgerechnet bis jetzt), Füllstandsbalken
   (rot ab 90 %), Produktion pro Stunde, „voll in …“ und „Wein reicht noch …“, plus Summe über alle Städte.
 - **Militär**: Truppen und Schiffe pro Stadt und gesamt, roter Hinweis bei gemeldetem Angriff.
@@ -10,6 +17,10 @@ Eigene, fürs Handy gebaute Erweiterung für Ikariam. Sie zeigt auf einen Blick:
 > **Nur lesen und anzeigen.** Das Skript liest ausschließlich Daten, die Ikariam ohnehin an deinen
 > Browser schickt, und schickt selbst keine Anfragen. Es führt keine Spielaktionen aus (Bots verstoßen
 > gegen die Gameforge-Regeln). Ein Tipp auf eine Stadt ist ein ganz normaler Spiel-Link.
+
+| Stadt | Insel (dunkel) | Gold + Lager | Rauszoomen |
+|---|---|---|---|
+| ![](docs/screenshots/7-stadt.png) | ![](docs/screenshots/8-insel-dunkel.png) | ![](docs/screenshots/1-ressourcen.png) | ![](docs/screenshots/5-seite-angepasst.png) |
 
 | Ressourcen | Nach Stadtwechsel mit Angriff | Militär (dunkel) | Einstellungen |
 |---|---|---|---|
@@ -67,7 +78,7 @@ npm run preview   # Mock-Seite im Pixel-7-Profil, Prüfungen + Screenshots nach 
 | `src/core/capture.js` | Liest `ikariam.model`, Kopfzeile und mitgelesene AJAX-Antworten. **Alle Feldnamen stehen hier.** |
 | `src/core/storage.js` | `localStorage`, getrennt pro Welt (Hostname) |
 | `src/core/model.js` | Reine Rechenfunktionen: Hochrechnung, „voll in“, „Wein reicht“, Formatierung |
-| `src/features/*.js` | Ressourcen- und Militär-Karten |
+| `src/features/*.js` | Stadt-Raster, Insel-Liste, Gold, Ressourcen- und Militär-Karten |
 | `src/ui/panel.js`, `styles.css` | Button, Vollbild-Panel, Tabs, Einstellungen (Shadow-DOM) |
 | `src/ui/viewport.js` | Viewport-Schalter und Ausgleich des Seiten-Zooms fürs Panel |
 | `build.mjs` | Fügt alles zusammen, schreibt Userscript-Header, `manifest.json` und .zip |
@@ -79,6 +90,12 @@ sonst erkennt Tampermonkey das Update nicht.
 
 - Produktion in `ikariam.model` ist pro Sekunde (`resourceProduction`, `tradegoodProduction`),
   Weinverbrauch (`wineSpendings`) pro Stunde. Wenn vorhanden, gewinnen die Stundenwerte aus der Kopfzeile.
+- Gold: `gold`, `income`, `upkeep` (negativ), `scientistsUpkeep` (negativ), `godGoldResult`, `badTaxAccountant`
+  in `ikariam.model` bzw. `headerData`, Raten pro Stunde.
+- Stadt/Insel: `ikariam.backgroundView.screen.data` bzw. `updateBackgroundData` (`position[]` mit `building`,
+  `name`, `level`, `canUpgrade`; Insel `cities[]` mit `type`, `ownerName`, `ownerAllyTag`, `state`).
+  Kartenelemente `#js_CityPosition{n}Link` / `#js_cityLocation{n}Link`, sonst normaler Spiel-Link.
+- Weißer Rand: Hintergrund von `html` wird dunkel; mit „Seite anpassen“ ist Rauszoomen auf volle Breite begrenzt.
 - Angriff = Klasse des Militärberaters enthält `alert` (z. B. `normalalert`).
 - Stadt-Links: `?view=city&cityId=…`, Truppen: `?view=cityMilitary&activeTab=tabUnits&cityId=…`.
 - Truppentabellen: Zeile mit Einheiten (`title`), darunter Zeile mit Anzahlen. Einheiten-IDs `s3xx`

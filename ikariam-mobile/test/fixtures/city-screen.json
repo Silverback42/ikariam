@@ -1,0 +1,22 @@
+{
+  "_hinweis": "Nachgestellt nach updateBackgroundData der Stadtansicht (Feldnamen wie in ikabot/IkaEasy). Mit echten Debug-Exporten abgleichen.",
+  "name": "Athen", "id": 1001, "phase": 5, "isCapital": true, "ownerId": "100001", "ownerName": "Felix",
+  "islandId": "555", "islandName": "Ithaka", "islandXCoord": "50", "islandYCoord": "50",
+  "underConstruction": 4, "endUpgradeTime": 1764103600, "startUpgradeTime": 1764100000,
+  "position": [
+    { "name": "Rathaus", "level": "17", "isBusy": false, "canUpgrade": true, "isMaxLevel": false, "building": "townHall" },
+    { "name": "Handelshafen", "level": "12", "isBusy": false, "canUpgrade": false, "building": "port" },
+    { "building": "buildingGround shore" },
+    { "name": "Akademie", "level": "10", "isBusy": false, "canUpgrade": true, "building": "academy" },
+    { "name": "Lagerhaus", "level": "15", "isBusy": true, "building": "warehouse constructionSite", "completed": 1764103600 },
+    { "name": "Taverne", "level": "14", "isBusy": false, "canUpgrade": false, "building": "tavern" },
+    { "name": "Palast", "level": "5", "isBusy": false, "canUpgrade": false, "building": "palace" },
+    { "name": "Kaserne", "level": "9", "isBusy": false, "canUpgrade": true, "building": "barracks" },
+    { "name": "Steinmetz", "level": "11", "isBusy": false, "canUpgrade": false, "building": "stonemason" },
+    { "name": "Museum", "level": "6", "isBusy": false, "canUpgrade": false, "building": "museum" },
+    { "building": "buildingGround land" },
+    { "name": "Stadtmauer", "level": "13", "isBusy": false, "canUpgrade": false, "building": "wall" },
+    { "name": "Botschaft &amp; Rat", "level": "4", "isBusy": false, "canUpgrade": false, "building": "embassy" },
+    { "name": "Forsthaus", "level": "16", "isBusy": false, "canUpgrade": false, "isMaxLevel": false, "building": "forester" }
+  ]
+}

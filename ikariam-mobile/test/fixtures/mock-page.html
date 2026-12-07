@@ -5,15 +5,18 @@
 <title>Ikariam (Mock)</title>
 <!-- Absichtlich KEIN viewport-Meta-Tag: wie die echte Desktop-Seite. -->
 <style>
-  body { margin: 0; font: 12px Arial, sans-serif; background: #dbbe8c; }
-  #container { width: 1100px; margin: 0 auto; background: #f3dcb6; min-height: 1400px; position: relative; }
+  /* Wie im echten Spiel: unterhalb der (querformatigen) Seite ist es weiß. */
+  html { background: #fff; }
+  body { margin: 0; font: 12px Arial, sans-serif; }
+  #container { width: 1100px; margin: 0 auto; background: #f3dcb6; min-height: 900px; position: relative; }
   #GF_toolbar { height: 24px; background: #2b1d0e; color: #fff; padding: 4px; }
   #cityResources { display: flex; gap: 14px; padding: 8px; background: #e9c98e; }
   #cityResources li { list-style: none; }
   #advisors { position: absolute; right: 10px; top: 40px; }
   #advMilitary a { display: inline-block; width: 60px; height: 60px; background: #a88; }
   #mainview { padding: 20px; }
-  .fake-city { width: 900px; height: 700px; background: linear-gradient(#8fb36b, #6f8f4e); border-radius: 10px; }
+  .fake-city { width: 900px; height: 700px; background: linear-gradient(#8fb36b, #6f8f4e); border-radius: 10px; position: relative; }
+  .fake-city a { position: absolute; width: 60px; height: 40px; background: rgba(255,255,255,.4); border-radius: 6px; }
   #templateView { position: absolute; left: 150px; top: 160px; width: 720px; background: #fff7e6; border: 2px solid #8a5a1f; padding: 10px; }
 </style>
 </head>
@@ -28,13 +31,33 @@
       <span id="js_GlobalMenu_production_container_marble"><span id="js_GlobalMenu_production_marble">900</span></span></li>
     <li>Kristall <span id="js_GlobalMenu_crystal">2.100</span></li>
     <li>Schwefel <span id="js_GlobalMenu_sulfur">7.600</span></li>
+    <li>Gold <a id="js_GlobalMenu_gold" href="?view=finances" onclick="window.__clicked='gold';return false;">1.234.567</a></li>
   </ul>
   <div id="advisors"><div id="advMilitary"><a href="?view=militaryAdvisor" class="normal"></a></div></div>
   <div id="mainview"><div class="fake-city"></div></div>
 </div>
 <script>
   // Nachbau des Ikariam-Seitenmodells aus den Fixtures (wird vom Test eingesetzt).
-  window.ikariam = { model: __MODEL__, templateView: null, backgroundView: { id: 'city' } };
+  window.ikariam = { model: __MODEL__, templateView: null, backgroundView: { id: 'city', screen: { data: __CITY__ } } };
+  window.__clicked = null;
+  // Gebäude bzw. Städte als anklickbare Kartenelemente (wie #position… / #cityLocation…).
+  window.drawMap = function () {
+    var map = document.querySelector('.fake-city');
+    map.innerHTML = '';
+    var d = ikariam.backgroundView.screen.data;
+    var isCity = ikariam.backgroundView.id === 'city';
+    (isCity ? d.position : d.cities).forEach(function (p, i) {
+      var wrap = document.createElement('div');
+      wrap.id = (isCity ? 'position' : 'cityLocation') + i;
+      var a = document.createElement('a');
+      a.id = isCity ? 'js_CityPosition' + i + 'Link' : 'js_cityLocation' + i + 'Link';
+      a.href = '#';
+      a.style.left = (i % 6) * 140 + 'px'; a.style.top = Math.floor(i / 6) * 200 + 40 + 'px';
+      a.onclick = function () { window.__clicked = (isCity ? 'pos' : 'loc') + i; return false; };
+      wrap.appendChild(a); map.appendChild(wrap);
+    });
+  };
+  drawMap();
   // Nachbau des Ikariam-AJAX-Verhaltens: Antwort holen, ins Modell und die Kopfzeile übernehmen.
   window.mockAjax = function (url) {
     return new Promise(function (resolve) {
@@ -53,6 +76,12 @@
             document.getElementById('js_GlobalMenu_production_wine').textContent = Math.round(h.tradegoodProduction * 3600);
             document.getElementById('js_GlobalMenu_production_marble').textContent = '0';
             document.querySelector('#advMilitary a').className = h.advisors.military.cssclass;
+          }
+          if (entry[0] === 'updateBackgroundData') {
+            var isIsland = Array.isArray(entry[1].cities);
+            ikariam.backgroundView = { id: isIsland ? 'island' : 'city', screen: { data: entry[1] } };
+            document.body.id = ikariam.backgroundView.id;
+            drawMap();
           }
           if (entry[0] === 'changeView') {
             ikariam.templateView = { id: entry[1][0] };
