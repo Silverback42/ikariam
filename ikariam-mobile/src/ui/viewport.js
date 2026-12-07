@@ -38,11 +38,73 @@ IKM.viewport = (function () {
     var s = Math.min(1, deviceWidth() / w);
     var sc = (Math.ceil(s * 1000) / 1000).toString(); // aufrunden, sonst wird die Seite 1px breiter
     var content = 'width=' + w + ', initial-scale=' + sc + ', minimum-scale=' + sc + ', user-scalable=yes';
+    baseContent = content;
+    fitScale = sc;
+    if (zoomLocked) content = lockedContent();
     if (meta.getAttribute('content') !== content) {
       meta.setAttribute('content', content);
       // Ikariam passt die Höhe der Kartenansicht beim resize-Ereignis an.
       setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) { /* alt */ } }, 50);
     }
+  }
+
+  /* ---- Kein Reinzoomen beim Tippen ----------------------------------------
+   * Mobile Browser zoomen automatisch in ein Eingabefeld, wenn dessen Schrift
+   * auf dem Bildschirm kleiner als 16px ist; bei der verkleinerten Desktopseite
+   * ist das immer so (z. B. Truppen senden). Der Zoom bleibt danach stehen und
+   * das Menü oben ist weg. Deshalb: solange ein Feld bedient wird, Zoom auf
+   * „ganze Breite“ festhalten; danach Zoom und Scrollposition zurücksetzen.
+   */
+  var baseContent = null, fitScale = null, zoomLocked = false, zoomGuardOn = false;
+  var unlockTimer = null, savedScroll = null;
+  var FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=image]), select, textarea';
+
+  function lockedContent() {
+    return baseContent.replace('user-scalable=yes', 'maximum-scale=' + fitScale + ', user-scalable=no');
+  }
+
+  function isField(el) {
+    return !!(el && el.matches && el.matches(FIELD) && !(el.getRootNode && el.getRootNode() instanceof ShadowRoot));
+  }
+
+  function lockZoom() {
+    if (!zoomGuardOn || !active || !baseContent) return;
+    clearTimeout(unlockTimer);
+    if (!zoomLocked) savedScroll = { x: window.scrollX, y: window.scrollY };
+    zoomLocked = true;
+    var meta = metaTag();
+    if (meta) meta.setAttribute('content', lockedContent());
+  }
+
+  function unlockZoom() {
+    if (!zoomLocked) return;
+    clearTimeout(unlockTimer);
+    // Kurz festhalten (zoomt sicher auf ganze Breite zurück), dann wieder freigeben.
+    unlockTimer = setTimeout(function () {
+      if (isField(document.activeElement)) return; // nächstes Feld wird schon bedient
+      zoomLocked = false;
+      var meta = metaTag();
+      if (meta && baseContent) meta.setAttribute('content', baseContent);
+      if (savedScroll) window.scrollTo(savedScroll.x, savedScroll.y);
+      savedScroll = null;
+    }, 350);
+  }
+
+  function onPointer(e) { if (isField(e.target)) lockZoom(); }
+  function onFocusIn(e) { if (isField(e.target)) lockZoom(); }
+  function onFocusOut(e) { if (isField(e.target)) unlockZoom(); }
+
+  function setZoomGuard(on) {
+    on = !!on;
+    if (on === zoomGuardOn) return;
+    zoomGuardOn = on;
+    var m = on ? 'addEventListener' : 'removeEventListener';
+    document[m]('touchstart', onPointer, true);
+    document[m]('pointerdown', onPointer, true);
+    document[m]('focusin', onFocusIn, true);
+    document[m]('focusout', onFocusOut, true);
+    document[m]('submit', unlockZoom, true);
+    if (!on && zoomLocked) { savedScroll = null; zoomLocked = true; unlockZoom(); }
   }
 
   /* ---- Weißen Bereich füllen ---------------------------------------------
@@ -134,34 +196,72 @@ IKM.viewport = (function () {
     return parseFloat(el.style.height) || parseFloat(getComputedStyle(el).height) || el.offsetHeight;
   }
 
-  function grow(el, delta) {
+  /**
+   * Ursprüngliche Höhe (vor unserer Änderung). Hat Ikariam die Höhe inzwischen
+   * selbst neu gesetzt, gilt dessen Wert als neue Basis.
+   */
+  function baseHeight(el) {
+    var applied = el.getAttribute('data-ikm-applied');
+    if (applied !== null && el.style.height === applied) return parseFloat(el.getAttribute('data-ikm-base'));
     var h = fixedHeight(el);
-    el.style.setProperty('height', Math.round(h + delta) + 'px', 'important');
-    el.style.setProperty('max-height', 'none', 'important');
+    el.setAttribute('data-ikm-base', String(h));
+    el.removeAttribute('data-ikm-applied');
+    return h;
   }
 
+  function setExtra(el, extra) {
+    var base = baseHeight(el);
+    var v = Math.round(base + extra) + 'px';
+    el.style.setProperty('height', v, 'important');
+    el.style.setProperty('max-height', 'none', 'important');
+    el.setAttribute('data-ikm-applied', el.style.height);
+  }
+
+  /** Wie hoch ist der Inhalt des Scrollbereichs wirklich? */
+  function contentHeight(scroll) {
+    var top = scroll.getBoundingClientRect().top;
+    var max = 0;
+    var kids = scroll.children;
+    for (var i = 0; i < kids.length; i++) {
+      var cs = getComputedStyle(kids[i]);
+      if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') continue;
+      var r = kids[i].getBoundingClientRect();
+      max = Math.max(max, r.bottom - top + scroll.scrollTop + (parseFloat(cs.marginBottom) || 0));
+    }
+    return max || scroll.scrollHeight;
+  }
+
+  /**
+   * Verlängert jedes offene Fenster nur so weit, wie sein Inhalt es braucht,
+   * höchstens bis kurz über die Fußleiste. Ist der Inhalt länger, wird gescrollt.
+   */
   function stretchWindows() {
     if (!stretchOn || !active) return;
     var footer = document.getElementById('footer');
     var fh = footer && getComputedStyle(footer).position === 'fixed' ? footer.offsetHeight : 0;
-    var bottom = window.innerHeight - fh - 8; // Ziel: Unterkante, in Viewport-Koordinaten (Seite oben)
+    var bottom = window.innerHeight - fh - 8;
     var wins = document.querySelectorAll(WINDOW_SEL);
     for (var i = 0; i < wins.length; i++) {
       var w = wins[i];
       if (!w.offsetParent && getComputedStyle(w).position !== 'fixed') continue; // unsichtbar
-      var r = w.getBoundingClientRect();
-      var delta = bottom - (r.bottom + window.scrollY);
-      if (delta < 4) continue;
-      var parts = w.querySelectorAll(GROW_SEL);
-      // Fenster selbst nur, wenn es eine feste Höhe hat; innere Bereiche immer.
-      if (w.style.height || getComputedStyle(w).maxHeight !== 'none') grow(w, delta);
-      for (var k = 0; k < parts.length; k++) {
-        grow(parts[k], delta);
-        if (/mainContentScroll/.test(parts[k].className)) {
-          parts[k].style.setProperty('overflow-y', 'auto', 'important');
-          parts[k].style.setProperty('-webkit-overflow-scrolling', 'touch');
-        }
-      }
+      var scroll = w.querySelector('.mainContentScroll');
+      if (!scroll) continue;
+      var parts = [];
+      var all = w.querySelectorAll(GROW_SEL);
+      for (var k = 0; k < all.length; k++) parts.push(all[k]);
+      var growWin = !!(w.style.height || getComputedStyle(w).maxHeight !== 'none');
+      if (growWin) parts.unshift(w);
+      // Aktuell angewendete Verlängerung (am Scrollbereich gemessen).
+      var applied = scroll.getAttribute('data-ikm-applied') === scroll.style.height ?
+        parseFloat(scroll.style.height) - parseFloat(scroll.getAttribute('data-ikm-base')) : 0;
+      var baseScroll = baseHeight(scroll);
+      var room = bottom - (w.getBoundingClientRect().bottom - applied); // Platz bis zum Bildschirmende
+      var need = contentHeight(scroll) - baseScroll;                    // was der Inhalt zusätzlich braucht
+      var extra = Math.max(0, Math.min(room, need));
+      if (Math.abs(extra - applied) < 2) continue;
+      parts.forEach(function (el) { setExtra(el, extra); });
+      scroll.style.setProperty('overflow-y', 'auto', 'important');
+      scroll.style.setProperty('-webkit-overflow-scrolling', 'touch');
       // Ikariams eigene Scrollleiste an die neue Höhe anpassen lassen.
       try { if (window.ikariam && ikariam.controller && ikariam.controller.adjustSizes) ikariam.controller.adjustSizes(); } catch (e) { /* egal */ }
     }
@@ -179,6 +279,6 @@ IKM.viewport = (function () {
     if (stretchOn) scheduleStretch();
   }
 
-  return { setFit: setFit, setFill: setFill, setStretch: setStretch, scheduleStretch: scheduleStretch,
+  return { setFit: setFit, setFill: setFill, setStretch: setStretch, setZoomGuard: setZoomGuard, scheduleStretch: scheduleStretch,
     stretchWindows: stretchWindows, visible: visible, pageWidth: pageWidth };
 })();

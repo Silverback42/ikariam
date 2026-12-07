@@ -46,6 +46,10 @@ async function run(colorScheme) {
     if (url.pathname === '/__ikariam-mobile.user.js') return route.fulfill({ body: script, contentType: 'text/javascript' });
     if (url.searchParams.get('mock') === 'switch') return route.fulfill({ body: ajax, contentType: 'application/json' });
     if (url.searchParams.get('mock') === 'military') return route.fulfill({ body: militaryResponse, contentType: 'application/json' });
+    if (url.searchParams.get('mock') === 'long') {
+      const rows = Array.from({ length: 120 }, (_, i) => `<p>Kampfbericht ${i + 1}</p>`).join('');
+      return route.fulfill({ body: JSON.stringify([['changeView', ['militaryAdvisor', rows, {}]]]), contentType: 'application/json' });
+    }
     if (url.searchParams.get('mock') === 'island') return route.fulfill({ body: islandResponse, contentType: 'application/json' });
     return route.fulfill({ body: page, contentType: 'text/html' });
   });
@@ -185,11 +189,36 @@ async function run(colorScheme) {
     });
     await root.locator('[data-action="close"]').click();
     await p.waitForTimeout(1500);
-    await check('Fenster reicht mit „Seite anpassen“ bis zum Bildschirmende', async () => {
-      const r = await p.evaluate(() => ({ bottom: document.getElementById('templateView').getBoundingClientRect().bottom, h: window.innerHeight }));
+    await check('Eingabefeld: Zoom wird festgehalten und danach freigegeben', async () => {
+      const meta = () => p.evaluate(() => document.querySelector('meta[name=viewport]').content);
+      await p.locator('#mockTroops').tap();
+      assert.match(await meta(), /maximum-scale=0\.3\d*, user-scalable=no/, 'beim Tippen: ' + await meta());
+      await p.locator('#mockTroops').fill('100');
+      await p.locator('#mockSendBtn').tap();
+      await p.waitForTimeout(600);
+      const after = await meta();
+      assert.doesNotMatch(after, /maximum-scale|user-scalable=no/, 'nach dem Absenden: ' + after);
+      assert.match(after, /minimum-scale=0\.3/);
+    });
+    const winBox = () => p.evaluate(() => ({ bottom: document.getElementById('templateView').getBoundingClientRect().bottom,
+      h: window.innerHeight, scroll: document.querySelector('#templateView .mainContentScroll').clientHeight }));
+    await check('Kurzes Fenster bleibt kurz', async () => {
+      const r = await winBox();
+      assert.ok(r.scroll <= 300, 'Scrollbereich unnötig verlängert: ' + r.scroll);
+    });
+    await p.evaluate(() => window.mockAjax('/index.php?mock=long'));
+    await p.waitForTimeout(1600);
+    await check('Langes Fenster reicht bis zum Bildschirmende und scrollt', async () => {
+      const r = await winBox();
       assert.ok(r.bottom > r.h - 60 && r.bottom <= r.h - 30, 'Fensterunterkante ' + r.bottom + ' von ' + r.h);
     });
     await shot('5-seite-angepasst');
+    await p.evaluate(() => window.mockAjax('/index.php?mock=military'));
+    await p.waitForTimeout(1600);
+    await check('Fenster wird wieder kurz, wenn der Inhalt kürzer wird', async () => {
+      const r = await winBox();
+      assert.ok(r.scroll <= 300, 'bleibt verlängert: ' + r.scroll);
+    });
     await check('Panel bleibt nach dem Anpassen lesbar groß', async () => {
       await root.locator('.fab').click();
       await root.locator('[data-tab="resources"]').click();
