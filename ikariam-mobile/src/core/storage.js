@@ -11,6 +11,7 @@ IKM.storage = (function () {
   var DEFAULT_SETTINGS = {
     fitViewport: false,
     fillBlank: true,
+    noInputZoom: true,  // kein Autozoom in Eingabefelder (nur mit fitViewport)
     stretchWindows: true, // Spielfenster bis zum Bildschirmende (nur mit fitViewport)    // weißen Bereich beim Rauszoomen dunkel füllen
     goldChip: true,     // Gold über dem Button anzeigen
     staleHours: 6,

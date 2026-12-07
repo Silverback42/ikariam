@@ -38,11 +38,73 @@ IKM.viewport = (function () {
     var s = Math.min(1, deviceWidth() / w);
     var sc = (Math.ceil(s * 1000) / 1000).toString(); // aufrunden, sonst wird die Seite 1px breiter
     var content = 'width=' + w + ', initial-scale=' + sc + ', minimum-scale=' + sc + ', user-scalable=yes';
+    baseContent = content;
+    fitScale = sc;
+    if (zoomLocked) content = lockedContent();
     if (meta.getAttribute('content') !== content) {
       meta.setAttribute('content', content);
       // Ikariam passt die Höhe der Kartenansicht beim resize-Ereignis an.
       setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) { /* alt */ } }, 50);
     }
+  }
+
+  /* ---- Kein Reinzoomen beim Tippen ----------------------------------------
+   * Mobile Browser zoomen automatisch in ein Eingabefeld, wenn dessen Schrift
+   * auf dem Bildschirm kleiner als 16px ist; bei der verkleinerten Desktopseite
+   * ist das immer so (z. B. Truppen senden). Der Zoom bleibt danach stehen und
+   * das Menü oben ist weg. Deshalb: solange ein Feld bedient wird, Zoom auf
+   * „ganze Breite“ festhalten; danach Zoom und Scrollposition zurücksetzen.
+   */
+  var baseContent = null, fitScale = null, zoomLocked = false, zoomGuardOn = false;
+  var unlockTimer = null, savedScroll = null;
+  var FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=image]), select, textarea';
+
+  function lockedContent() {
+    return baseContent.replace('user-scalable=yes', 'maximum-scale=' + fitScale + ', user-scalable=no');
+  }
+
+  function isField(el) {
+    return !!(el && el.matches && el.matches(FIELD) && !(el.getRootNode && el.getRootNode() instanceof ShadowRoot));
+  }
+
+  function lockZoom() {
+    if (!zoomGuardOn || !active || !baseContent) return;
+    clearTimeout(unlockTimer);
+    if (!zoomLocked) savedScroll = { x: window.scrollX, y: window.scrollY };
+    zoomLocked = true;
+    var meta = metaTag();
+    if (meta) meta.setAttribute('content', lockedContent());
+  }
+
+  function unlockZoom() {
+    if (!zoomLocked) return;
+    clearTimeout(unlockTimer);
+    // Kurz festhalten (zoomt sicher auf ganze Breite zurück), dann wieder freigeben.
+    unlockTimer = setTimeout(function () {
+      if (isField(document.activeElement)) return; // nächstes Feld wird schon bedient
+      zoomLocked = false;
+      var meta = metaTag();
+      if (meta && baseContent) meta.setAttribute('content', baseContent);
+      if (savedScroll) window.scrollTo(savedScroll.x, savedScroll.y);
+      savedScroll = null;
+    }, 350);
+  }
+
+  function onPointer(e) { if (isField(e.target)) lockZoom(); }
+  function onFocusIn(e) { if (isField(e.target)) lockZoom(); }
+  function onFocusOut(e) { if (isField(e.target)) unlockZoom(); }
+
+  function setZoomGuard(on) {
+    on = !!on;
+    if (on === zoomGuardOn) return;
+    zoomGuardOn = on;
+    var m = on ? 'addEventListener' : 'removeEventListener';
+    document[m]('touchstart', onPointer, true);
+    document[m]('pointerdown', onPointer, true);
+    document[m]('focusin', onFocusIn, true);
+    document[m]('focusout', onFocusOut, true);
+    document[m]('submit', unlockZoom, true);
+    if (!on && zoomLocked) { savedScroll = null; zoomLocked = true; unlockZoom(); }
   }
 
   /* ---- Weißen Bereich füllen ---------------------------------------------
@@ -217,6 +279,6 @@ IKM.viewport = (function () {
     if (stretchOn) scheduleStretch();
   }
 
-  return { setFit: setFit, setFill: setFill, setStretch: setStretch, scheduleStretch: scheduleStretch,
+  return { setFit: setFit, setFill: setFill, setStretch: setStretch, setZoomGuard: setZoomGuard, scheduleStretch: scheduleStretch,
     stretchWindows: stretchWindows, visible: visible, pageWidth: pageWidth };
 })();

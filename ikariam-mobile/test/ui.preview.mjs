@@ -189,6 +189,17 @@ async function run(colorScheme) {
     });
     await root.locator('[data-action="close"]').click();
     await p.waitForTimeout(1500);
+    await check('Eingabefeld: Zoom wird festgehalten und danach freigegeben', async () => {
+      const meta = () => p.evaluate(() => document.querySelector('meta[name=viewport]').content);
+      await p.locator('#mockTroops').tap();
+      assert.match(await meta(), /maximum-scale=0\.3\d*, user-scalable=no/, 'beim Tippen: ' + await meta());
+      await p.locator('#mockTroops').fill('100');
+      await p.locator('#mockSendBtn').tap();
+      await p.waitForTimeout(600);
+      const after = await meta();
+      assert.doesNotMatch(after, /maximum-scale|user-scalable=no/, 'nach dem Absenden: ' + after);
+      assert.match(after, /minimum-scale=0\.3/);
+    });
     const winBox = () => p.evaluate(() => ({ bottom: document.getElementById('templateView').getBoundingClientRect().bottom,
       h: window.innerHeight, scroll: document.querySelector('#templateView .mainContentScroll').clientHeight }));
     await check('Kurzes Fenster bleibt kurz', async () => {

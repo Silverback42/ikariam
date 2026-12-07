@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ikariam Mobile",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Handy-Oberfläche für Ikariam: Stadt, Insel, Gold, Ressourcen und Militär. Nur Anzeige, keine automatischen Aktionen.",
   "content_scripts": [
     {
