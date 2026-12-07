@@ -190,31 +190,30 @@ IKM.viewport = (function () {
   var stretchOn = false;
   var stretchTimers = [];
   var WINDOW_SEL = '#templateView, .templateView';
-  var GROW_SEL = '.mainContentBox, .mainContentScroll';
 
-  function fixedHeight(el) {
-    return parseFloat(el.style.height) || parseFloat(getComputedStyle(el).height) || el.offsetHeight;
+  /* Eigene Änderungen am Stil merken und wieder entfernen können. */
+  var PROPS = ['height', 'max-height', 'overflow-y'];
+
+  function override(el, values) {
+    if (!el.hasAttribute('data-ikm-orig')) {
+      var orig = {};
+      PROPS.forEach(function (p) { orig[p] = [el.style.getPropertyValue(p), el.style.getPropertyPriority(p)]; });
+      el.setAttribute('data-ikm-orig', JSON.stringify(orig));
+    }
+    Object.keys(values).forEach(function (p) { el.style.setProperty(p, values[p], 'important'); });
   }
 
-  /**
-   * Ursprüngliche Höhe (vor unserer Änderung). Hat Ikariam die Höhe inzwischen
-   * selbst neu gesetzt, gilt dessen Wert als neue Basis.
-   */
-  function baseHeight(el) {
-    var applied = el.getAttribute('data-ikm-applied');
-    if (applied !== null && el.style.height === applied) return parseFloat(el.getAttribute('data-ikm-base'));
-    var h = fixedHeight(el);
-    el.setAttribute('data-ikm-base', String(h));
+  function restore(el) {
+    var raw = el && el.getAttribute('data-ikm-orig');
+    if (!raw) return;
+    var orig = {};
+    try { orig = JSON.parse(raw); } catch (e) { orig = {}; }
+    PROPS.forEach(function (p) {
+      var o = orig[p];
+      if (o && o[0]) el.style.setProperty(p, o[0], o[1] || ''); else el.style.removeProperty(p);
+    });
+    el.removeAttribute('data-ikm-orig');
     el.removeAttribute('data-ikm-applied');
-    return h;
-  }
-
-  function setExtra(el, extra) {
-    var base = baseHeight(el);
-    var v = Math.round(base + extra) + 'px';
-    el.style.setProperty('height', v, 'important');
-    el.style.setProperty('max-height', 'none', 'important');
-    el.setAttribute('data-ikm-applied', el.style.height);
   }
 
   /**
@@ -242,6 +241,12 @@ IKM.viewport = (function () {
   /**
    * Verlängert jedes offene Fenster nur so weit, wie sein Inhalt es braucht,
    * höchstens bis kurz über die Fußleiste. Ist der Inhalt länger, wird gescrollt.
+   *
+   * Aufbau im echten Spiel (Rohdaten 0.3.3, Truppenbewegungen):
+   *   .templateView > .mainContentBox > .mainHeader, .mainContentScroll, .footer
+   * Ikariam setzt die Höhe des Scrollbereichs inline auf die volle Inhaltshöhe
+   * (z. B. 1252px) und begrenzt sie per CSS-max-height (z. B. auf 460px).
+   * Maßgeblich ist darum die tatsächlich angezeigte Höhe, nicht style.height.
    */
   function stretchWindows() {
     if (!stretchOn || !active) return;
@@ -251,25 +256,34 @@ IKM.viewport = (function () {
     var wins = document.querySelectorAll(WINDOW_SEL);
     for (var i = 0; i < wins.length; i++) {
       var w = wins[i];
-      if (!w.offsetParent && getComputedStyle(w).position !== 'fixed') continue; // unsichtbar
-      var scroll = w.querySelector('.mainContentScroll') || w.querySelector('.mainContentBox');
-      if (!scroll) continue;
-      var parts = [];
-      var all = w.querySelectorAll(GROW_SEL);
-      for (var k = 0; k < all.length; k++) parts.push(all[k]);
-      var growWin = !!(w.style.height || getComputedStyle(w).maxHeight !== 'none');
-      if (growWin) parts.unshift(w);
-      // Aktuell angewendete Verlängerung (am Scrollbereich gemessen).
-      var applied = scroll.getAttribute('data-ikm-applied') === scroll.style.height ?
-        parseFloat(scroll.style.height) - parseFloat(scroll.getAttribute('data-ikm-base')) : 0;
-      var baseScroll = baseHeight(scroll);
-      var room = bottom - (w.getBoundingClientRect().bottom - applied); // Platz bis zum Bildschirmende
-      var need = contentHeight(scroll) - baseScroll;                    // was der Inhalt zusätzlich braucht
-      var extra = Math.max(0, Math.min(room, need));
-      if (Math.abs(extra - applied) < 2) continue;
-      parts.forEach(function (el) { setExtra(el, extra); });
-      scroll.style.setProperty('overflow-y', 'auto', 'important');
+      var box = w.querySelector('.mainContentBox') || w;
+      var scroll = box.querySelector('.mainContentScroll') || box;
+      if (!scroll.offsetHeight) continue; // unsichtbar
+      var applied = scroll.getAttribute('data-ikm-applied');
+      // Hat Ikariam die Höhe inzwischen selbst neu gesetzt (neuer Inhalt), fangen wir neu an.
+      if (applied !== null && scroll.style.height !== applied) { restore(scroll); restore(box); restore(w); applied = null; }
+      var natural;
+      if (applied === null) {
+        natural = scroll.offsetHeight;
+        scroll.setAttribute('data-ikm-natural', String(natural));
+      } else {
+        natural = parseFloat(scroll.getAttribute('data-ikm-natural')) || scroll.offsetHeight;
+      }
+      var sr = scroll.getBoundingClientRect();
+      // Fußzeile/Rahmen unterhalb des Scrollbereichs (Fenster oder Box, was tiefer reicht).
+      var tail = Math.max(0, Math.max(box.getBoundingClientRect().bottom, w.getBoundingClientRect().bottom) - sr.bottom);
+      var avail = bottom - sr.top - tail;
+      var target = Math.round(Math.max(natural, Math.min(contentHeight(scroll), avail)));
+      if (target <= natural + 2) {
+        if (applied !== null) { restore(scroll); restore(box); restore(w); }
+        continue;
+      }
+      if (applied !== null && Math.abs(parseFloat(applied) - target) < 2) continue;
+      override(scroll, { height: target + 'px', 'max-height': 'none', 'overflow-y': 'auto' });
       scroll.style.setProperty('-webkit-overflow-scrolling', 'touch');
+      scroll.setAttribute('data-ikm-applied', scroll.style.height);
+      if (box !== scroll) override(box, { height: 'auto', 'max-height': 'none' });
+      if (w !== box && (w.style.height || getComputedStyle(w).maxHeight !== 'none')) override(w, { height: 'auto', 'max-height': 'none' });
       // Ikariams eigene Scrollleiste an die neue Höhe anpassen lassen.
       try { if (window.ikariam && ikariam.controller && ikariam.controller.adjustSizes) ikariam.controller.adjustSizes(); } catch (e) { /* egal */ }
     }

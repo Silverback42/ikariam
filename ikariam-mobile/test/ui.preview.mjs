@@ -50,6 +50,11 @@ async function run(colorScheme) {
       const rows = Array.from({ length: 120 }, (_, i) => `<p>Kampfbericht ${i + 1}</p>`).join('');
       return route.fulfill({ body: JSON.stringify([['changeView', ['militaryAdvisor', rows, {}]]]), contentType: 'application/json' });
     }
+    if (url.searchParams.get('mock') === 'real') {
+      const n = Number(url.searchParams.get('rows') || 60);
+      const rows = Array.from({ length: n }, (_, i) => `<p>Truppenbewegung ${i + 1}</p>`).join('');
+      return route.fulfill({ body: JSON.stringify([['changeView', ['realLong', rows, {}]]]), contentType: 'application/json' });
+    }
     if (url.searchParams.get('mock') === 'island') return route.fulfill({ body: islandResponse, contentType: 'application/json' });
     return route.fulfill({ body: page, contentType: 'text/html' });
   });
@@ -213,6 +218,30 @@ async function run(colorScheme) {
       assert.ok(r.bottom > r.h - 60 && r.bottom <= r.h - 30, 'Fensterunterkante ' + r.bottom + ' von ' + r.h);
     });
     await shot('5-seite-angepasst');
+    const realBox = () => p.evaluate(() => {
+      const box = document.querySelector('#templateView .mainContentBox');
+      const sc = box.querySelector('.mainContentScroll');
+      return { bottom: box.getBoundingClientRect().bottom, scroll: sc.clientHeight, h: window.innerHeight };
+    });
+    await p.evaluate(() => window.mockAjax('/index.php?mock=real&rows=150'));
+    await p.waitForTimeout(1600);
+    await check('Echter Aufbau (Truppenbewegungen): langes Fenster reicht bis unten', async () => {
+      const r = await realBox();
+      assert.ok(r.bottom > r.h - 60 && r.bottom <= r.h - 30, 'Fensterunterkante ' + r.bottom + ' von ' + r.h);
+    });
+    await p.evaluate(() => window.mockAjax('/index.php?mock=real&rows=30'));
+    await p.waitForTimeout(1600);
+    await check('Echter Aufbau: mittleres Fenster nur so lang wie der Inhalt', async () => {
+      const r = await realBox();
+      const content = await p.evaluate(() => document.querySelector('#templateView .mainContent').offsetHeight);
+      assert.ok(r.scroll > 460 && r.scroll >= content && r.scroll <= content + 30, 'Scrollbereich ' + r.scroll + ', Inhalt ' + content);
+    });
+    await p.evaluate(() => window.mockAjax('/index.php?mock=real&rows=5'));
+    await p.waitForTimeout(1600);
+    await check('Echter Aufbau: kurzes Fenster bleibt wie im Spiel', async () => {
+      const r = await realBox();
+      assert.ok(r.scroll <= 460, 'Scrollbereich ' + r.scroll);
+    });
     await p.evaluate(() => window.mockAjax('/index.php?mock=military'));
     await p.waitForTimeout(1600);
     await check('Fenster wird wieder kurz, wenn der Inhalt kürzer wird', async () => {
