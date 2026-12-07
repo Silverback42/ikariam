@@ -18,6 +18,7 @@
   .fake-city { width: 900px; height: 700px; background: linear-gradient(#8fb36b, #6f8f4e); border-radius: 10px; position: relative; }
   .fake-city a { position: absolute; width: 60px; height: 40px; background: rgba(255,255,255,.4); border-radius: 6px; }
   #templateView { position: absolute; left: 150px; top: 160px; width: 720px; background: #fff7e6; border: 2px solid #8a5a1f; padding: 10px; }
+  #templateView.real .mainContentScroll { max-height: 460px; overflow: hidden; }
   #footer { position: fixed; left: 0; right: 0; bottom: 0; height: 30px; background: #6b4a22; }
 </style>
 </head>
@@ -96,6 +97,17 @@
             // Wie im Spiel: Fenster mit fester Höhe und eigenem Scrollbereich.
             // Inhalt absolut positioniert und selbst abgeschnitten (Ikariams eigene Scrollleiste),
             // scrollHeight des Scrollbereichs verrät die echte Länge also nicht.
+            if (entry[1][0] === 'realLong') {
+              // Genau wie in den Rohdaten (Truppenbewegungen): Inline-Höhe = Inhaltshöhe, CSS begrenzt.
+              tv.className = 'templateView real';
+              tv.innerHTML = '<div class="mainContentBox contentBox01h"><div class="hd header mainHeader" style="height:47px">Militär</div>' +
+                '<div class="bd mainContentScroll"><div class="mainContent minimizableContent">' + entry[1][1] + '</div></div>' +
+                '<div class="ft footer" style="height:5px"></div></div>';
+              document.getElementById('container').appendChild(tv);
+              var sc = tv.querySelector('.mainContentScroll');
+              sc.style.height = tv.querySelector('.mainContent').offsetHeight + 'px';
+              return;
+            }
             tv.innerHTML = '<div class="mainContentBox" style="height:320px"><div class="mainContentScroll" style="height:300px;overflow:hidden;position:relative">' +
               '<div class="mainContent" style="position:absolute;top:0;left:0;right:0;height:100%;overflow:hidden">' + entry[1][1] + '</div>' +
               '<div class="scroll_area" style="position:absolute;top:0;right:0;width:8px;height:100%;background:#c9a"></div></div></div>';
