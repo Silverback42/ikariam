@@ -87,6 +87,8 @@
           }
           if (entry[0] === 'changeView') {
             ikariam.templateView = { id: entry[1][0] };
+            var old = document.getElementById('templateView');
+            if (old) old.parentNode.removeChild(old);
             var tv = document.createElement('div');
             tv.id = 'templateView';
             tv.className = 'templateView';

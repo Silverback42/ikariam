@@ -134,34 +134,72 @@ IKM.viewport = (function () {
     return parseFloat(el.style.height) || parseFloat(getComputedStyle(el).height) || el.offsetHeight;
   }
 
-  function grow(el, delta) {
+  /**
+   * Ursprüngliche Höhe (vor unserer Änderung). Hat Ikariam die Höhe inzwischen
+   * selbst neu gesetzt, gilt dessen Wert als neue Basis.
+   */
+  function baseHeight(el) {
+    var applied = el.getAttribute('data-ikm-applied');
+    if (applied !== null && el.style.height === applied) return parseFloat(el.getAttribute('data-ikm-base'));
     var h = fixedHeight(el);
-    el.style.setProperty('height', Math.round(h + delta) + 'px', 'important');
-    el.style.setProperty('max-height', 'none', 'important');
+    el.setAttribute('data-ikm-base', String(h));
+    el.removeAttribute('data-ikm-applied');
+    return h;
   }
 
+  function setExtra(el, extra) {
+    var base = baseHeight(el);
+    var v = Math.round(base + extra) + 'px';
+    el.style.setProperty('height', v, 'important');
+    el.style.setProperty('max-height', 'none', 'important');
+    el.setAttribute('data-ikm-applied', el.style.height);
+  }
+
+  /** Wie hoch ist der Inhalt des Scrollbereichs wirklich? */
+  function contentHeight(scroll) {
+    var top = scroll.getBoundingClientRect().top;
+    var max = 0;
+    var kids = scroll.children;
+    for (var i = 0; i < kids.length; i++) {
+      var cs = getComputedStyle(kids[i]);
+      if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') continue;
+      var r = kids[i].getBoundingClientRect();
+      max = Math.max(max, r.bottom - top + scroll.scrollTop + (parseFloat(cs.marginBottom) || 0));
+    }
+    return max || scroll.scrollHeight;
+  }
+
+  /**
+   * Verlängert jedes offene Fenster nur so weit, wie sein Inhalt es braucht,
+   * höchstens bis kurz über die Fußleiste. Ist der Inhalt länger, wird gescrollt.
+   */
   function stretchWindows() {
     if (!stretchOn || !active) return;
     var footer = document.getElementById('footer');
     var fh = footer && getComputedStyle(footer).position === 'fixed' ? footer.offsetHeight : 0;
-    var bottom = window.innerHeight - fh - 8; // Ziel: Unterkante, in Viewport-Koordinaten (Seite oben)
+    var bottom = window.innerHeight - fh - 8;
     var wins = document.querySelectorAll(WINDOW_SEL);
     for (var i = 0; i < wins.length; i++) {
       var w = wins[i];
       if (!w.offsetParent && getComputedStyle(w).position !== 'fixed') continue; // unsichtbar
-      var r = w.getBoundingClientRect();
-      var delta = bottom - (r.bottom + window.scrollY);
-      if (delta < 4) continue;
-      var parts = w.querySelectorAll(GROW_SEL);
-      // Fenster selbst nur, wenn es eine feste Höhe hat; innere Bereiche immer.
-      if (w.style.height || getComputedStyle(w).maxHeight !== 'none') grow(w, delta);
-      for (var k = 0; k < parts.length; k++) {
-        grow(parts[k], delta);
-        if (/mainContentScroll/.test(parts[k].className)) {
-          parts[k].style.setProperty('overflow-y', 'auto', 'important');
-          parts[k].style.setProperty('-webkit-overflow-scrolling', 'touch');
-        }
-      }
+      var scroll = w.querySelector('.mainContentScroll');
+      if (!scroll) continue;
+      var parts = [];
+      var all = w.querySelectorAll(GROW_SEL);
+      for (var k = 0; k < all.length; k++) parts.push(all[k]);
+      var growWin = !!(w.style.height || getComputedStyle(w).maxHeight !== 'none');
+      if (growWin) parts.unshift(w);
+      // Aktuell angewendete Verlängerung (am Scrollbereich gemessen).
+      var applied = scroll.getAttribute('data-ikm-applied') === scroll.style.height ?
+        parseFloat(scroll.style.height) - parseFloat(scroll.getAttribute('data-ikm-base')) : 0;
+      var baseScroll = baseHeight(scroll);
+      var room = bottom - (w.getBoundingClientRect().bottom - applied); // Platz bis zum Bildschirmende
+      var need = contentHeight(scroll) - baseScroll;                    // was der Inhalt zusätzlich braucht
+      var extra = Math.max(0, Math.min(room, need));
+      if (Math.abs(extra - applied) < 2) continue;
+      parts.forEach(function (el) { setExtra(el, extra); });
+      scroll.style.setProperty('overflow-y', 'auto', 'important');
+      scroll.style.setProperty('-webkit-overflow-scrolling', 'touch');
       // Ikariams eigene Scrollleiste an die neue Höhe anpassen lassen.
       try { if (window.ikariam && ikariam.controller && ikariam.controller.adjustSizes) ikariam.controller.adjustSizes(); } catch (e) { /* egal */ }
     }
