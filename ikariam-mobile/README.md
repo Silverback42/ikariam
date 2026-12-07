@@ -9,6 +9,8 @@ Eigene, fürs Handy gebaute Erweiterung für Ikariam. Sie zeigt auf einen Blick:
 - **Gold**: Bestand und Bilanz pro Stunde direkt über dem Button, im Panel die Aufschlüsselung
   (Einnahmen, Unterhalt, Forscher) und „Gold reicht noch …“ bei negativer Bilanz.
 - **Kein weißer Rand** mehr unter dem (querformatigen) Spiel beim Rauszoomen.
+- **Spielfenster bis unten**: Mit „Seite anpassen“ reichen Fenster wie Militär oder Kampfberichte bis zum
+  Bildschirmende (Schalter „Fenster bis unten verlängern“).
 - **Ressourcen**: alle Städte als Karten mit Lagerbestand (hochgerechnet bis jetzt), Füllstandsbalken
   (rot ab 90 %), Produktion pro Stunde, „voll in …“ und „Wein reicht noch …“, plus Summe über alle Städte.
 - **Militär**: Truppen und Schiffe pro Stadt und gesamt, roter Hinweis bei gemeldetem Angriff.

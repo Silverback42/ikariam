@@ -52,6 +52,8 @@ IKM.city = (function () {
     if (b.busy) {
       var t = timeLeft(b.completed || data.endUpgradeTime, now);
       status = '<span class="b-status busy">⚒ Ausbau' + (t ? ' · ' + t : '') + '</span>';
+    } else if (b.working) {
+      status = '<span class="b-status">' + (b.type === 'barracks' ? '⚔ bildet aus' : b.type === 'shipyard' ? '⚓ baut Schiffe' : '⚙ beschäftigt') + '</span>';
     } else if (b.maxLevel) {
       status = '<span class="b-status">max.</span>';
     } else if (b.canUpgrade) {

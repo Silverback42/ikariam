@@ -68,7 +68,7 @@ IKM.viewport = (function () {
 
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(apply, 300);
+    timer = setTimeout(function () { apply(); scheduleStretch(); }, 300);
   }
 
   function setFit(on) {
@@ -80,6 +80,7 @@ IKM.viewport = (function () {
       apply();
       window.addEventListener('resize', schedule);
       window.addEventListener('load', schedule);
+      scheduleStretch();
     } else {
       active = false;
       window.removeEventListener('resize', schedule);
@@ -118,5 +119,66 @@ IKM.viewport = (function () {
     };
   }
 
-  return { setFit: setFit, setFill: setFill, visible: visible, pageWidth: pageWidth };
+  /* ---- Spielfenster nach unten verlängern ---------------------------------
+   * Mit „Seite anpassen“ ist die Seite im Hochformat viel höher als das Spiel
+   * erwartet; Fenster wie Militärübersicht oder Kampfberichte bleiben aber oben
+   * als kleiner Block. Wir ziehen das offene Fenster (und seinen Scrollbereich)
+   * bis kurz über die Fußleiste. Läuft nur bei aktivem „Seite anpassen“.
+   */
+  var stretchOn = false;
+  var stretchTimers = [];
+  var WINDOW_SEL = '#templateView, .templateView';
+  var GROW_SEL = '.mainContentBox, .mainContentScroll';
+
+  function fixedHeight(el) {
+    return parseFloat(el.style.height) || parseFloat(getComputedStyle(el).height) || el.offsetHeight;
+  }
+
+  function grow(el, delta) {
+    var h = fixedHeight(el);
+    el.style.setProperty('height', Math.round(h + delta) + 'px', 'important');
+    el.style.setProperty('max-height', 'none', 'important');
+  }
+
+  function stretchWindows() {
+    if (!stretchOn || !active) return;
+    var footer = document.getElementById('footer');
+    var fh = footer && getComputedStyle(footer).position === 'fixed' ? footer.offsetHeight : 0;
+    var bottom = window.innerHeight - fh - 8; // Ziel: Unterkante, in Viewport-Koordinaten (Seite oben)
+    var wins = document.querySelectorAll(WINDOW_SEL);
+    for (var i = 0; i < wins.length; i++) {
+      var w = wins[i];
+      if (!w.offsetParent && getComputedStyle(w).position !== 'fixed') continue; // unsichtbar
+      var r = w.getBoundingClientRect();
+      var delta = bottom - (r.bottom + window.scrollY);
+      if (delta < 4) continue;
+      var parts = w.querySelectorAll(GROW_SEL);
+      // Fenster selbst nur, wenn es eine feste Höhe hat; innere Bereiche immer.
+      if (w.style.height || getComputedStyle(w).maxHeight !== 'none') grow(w, delta);
+      for (var k = 0; k < parts.length; k++) {
+        grow(parts[k], delta);
+        if (/mainContentScroll/.test(parts[k].className)) {
+          parts[k].style.setProperty('overflow-y', 'auto', 'important');
+          parts[k].style.setProperty('-webkit-overflow-scrolling', 'touch');
+        }
+      }
+      // Ikariams eigene Scrollleiste an die neue Höhe anpassen lassen.
+      try { if (window.ikariam && ikariam.controller && ikariam.controller.adjustSizes) ikariam.controller.adjustSizes(); } catch (e) { /* egal */ }
+    }
+  }
+
+  /** Nach einem Ansichtswechsel mehrmals versuchen (Ikariam baut Fenster animiert auf). */
+  function scheduleStretch() {
+    if (!stretchOn || !active) return;
+    stretchTimers.forEach(clearTimeout);
+    stretchTimers = [150, 500, 1200].map(function (ms) { return setTimeout(stretchWindows, ms); });
+  }
+
+  function setStretch(on) {
+    stretchOn = !!on;
+    if (stretchOn) scheduleStretch();
+  }
+
+  return { setFit: setFit, setFill: setFill, setStretch: setStretch, scheduleStretch: scheduleStretch,
+    stretchWindows: stretchWindows, visible: visible, pageWidth: pageWidth };
 })();

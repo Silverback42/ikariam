@@ -11,7 +11,7 @@
     { "name": "Lagerhaus", "level": "15", "isBusy": true, "building": "warehouse constructionSite", "completed": 1764103600 },
     { "name": "Taverne", "level": "14", "isBusy": false, "canUpgrade": false, "building": "tavern" },
     { "name": "Palast", "level": "5", "isBusy": false, "canUpgrade": false, "building": "palace" },
-    { "name": "Kaserne", "level": "9", "isBusy": false, "canUpgrade": true, "building": "barracks" },
+    { "name": "Kaserne", "level": "9", "isBusy": true, "canUpgrade": true, "building": "barracks" },
     { "name": "Steinmetz", "level": "11", "isBusy": false, "canUpgrade": false, "building": "stonemason" },
     { "name": "Museum", "level": "6", "isBusy": false, "canUpgrade": false, "building": "museum" },
     { "building": "buildingGround land" },

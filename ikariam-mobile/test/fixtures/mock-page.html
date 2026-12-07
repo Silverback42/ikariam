@@ -18,6 +18,7 @@
   .fake-city { width: 900px; height: 700px; background: linear-gradient(#8fb36b, #6f8f4e); border-radius: 10px; position: relative; }
   .fake-city a { position: absolute; width: 60px; height: 40px; background: rgba(255,255,255,.4); border-radius: 6px; }
   #templateView { position: absolute; left: 150px; top: 160px; width: 720px; background: #fff7e6; border: 2px solid #8a5a1f; padding: 10px; }
+  #footer { position: fixed; left: 0; right: 0; bottom: 0; height: 30px; background: #6b4a22; }
 </style>
 </head>
 <body id="city">
@@ -36,6 +37,7 @@
   <div id="advisors"><div id="advMilitary"><a href="?view=militaryAdvisor" class="normal"></a></div></div>
   <div id="mainview"><div class="fake-city"></div></div>
 </div>
+<div id="footer"></div>
 <script>
   // Nachbau des Ikariam-Seitenmodells aus den Fixtures (wird vom Test eingesetzt).
   window.ikariam = { model: __MODEL__, templateView: null, backgroundView: { id: 'city', screen: { data: __CITY__ } } };
@@ -87,7 +89,10 @@
             ikariam.templateView = { id: entry[1][0] };
             var tv = document.createElement('div');
             tv.id = 'templateView';
-            tv.innerHTML = entry[1][1];
+            tv.className = 'templateView';
+            // Wie im Spiel: Fenster mit fester Höhe und eigenem Scrollbereich.
+            tv.innerHTML = '<div class="mainContentBox" style="height:320px"><div class="mainContentScroll" style="height:300px;overflow:hidden">' +
+              entry[1][1] + '</div></div>';
             document.getElementById('container').appendChild(tv);
           }
         });
