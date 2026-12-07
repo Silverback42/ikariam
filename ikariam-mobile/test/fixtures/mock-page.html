@@ -94,8 +94,11 @@
             tv.id = 'templateView';
             tv.className = 'templateView';
             // Wie im Spiel: Fenster mit fester Höhe und eigenem Scrollbereich.
-            tv.innerHTML = '<div class="mainContentBox" style="height:320px"><div class="mainContentScroll" style="height:300px;overflow:hidden">' +
-              entry[1][1] + '</div></div>';
+            // Inhalt absolut positioniert und selbst abgeschnitten (Ikariams eigene Scrollleiste),
+            // scrollHeight des Scrollbereichs verrät die echte Länge also nicht.
+            tv.innerHTML = '<div class="mainContentBox" style="height:320px"><div class="mainContentScroll" style="height:300px;overflow:hidden;position:relative">' +
+              '<div class="mainContent" style="position:absolute;top:0;left:0;right:0;height:100%;overflow:hidden">' + entry[1][1] + '</div>' +
+              '<div class="scroll_area" style="position:absolute;top:0;right:0;width:8px;height:100%;background:#c9a"></div></div></div>';
             document.getElementById('container').appendChild(tv);
           }
         });

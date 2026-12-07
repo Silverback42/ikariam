@@ -217,18 +217,26 @@ IKM.viewport = (function () {
     el.setAttribute('data-ikm-applied', el.style.height);
   }
 
-  /** Wie hoch ist der Inhalt des Scrollbereichs wirklich? */
+  /**
+   * Wie hoch ist der Inhalt des Scrollbereichs wirklich? Ikariam schiebt den
+   * Inhalt mit eigener Scrollleiste (absolut positioniert, abgeschnitten), daher
+   * zählt die Unterkante aller sichtbaren Nachfahren, nicht scrollHeight.
+   */
   function contentHeight(scroll) {
-    var top = scroll.getBoundingClientRect().top;
+    var sr = scroll.getBoundingClientRect();
     var max = 0;
-    var kids = scroll.children;
-    for (var i = 0; i < kids.length; i++) {
-      var cs = getComputedStyle(kids[i]);
-      if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') continue;
-      var r = kids[i].getBoundingClientRect();
-      max = Math.max(max, r.bottom - top + scroll.scrollTop + (parseFloat(cs.marginBottom) || 0));
+    var all = scroll.getElementsByTagName('*');
+    var n = Math.min(all.length, 3000);
+    for (var i = 0; i < n; i++) {
+      var el = all[i];
+      if (/scroll_(area|arrow|bar)|scrollbar/i.test(el.className && el.className.baseVal === undefined ? el.className : '')) continue;
+      var r = el.getBoundingClientRect();
+      if (!r.height) continue;
+      if (r.bottom - sr.top > max) max = r.bottom - sr.top;
     }
-    return max || scroll.scrollHeight;
+    // Inhalte, die per Scrollleiste nach oben geschoben sind, zählen mit.
+    max += scroll.scrollTop;
+    return Math.max(max, scroll.scrollHeight > scroll.clientHeight + 1 ? scroll.scrollHeight : 0);
   }
 
   /**
@@ -244,7 +252,7 @@ IKM.viewport = (function () {
     for (var i = 0; i < wins.length; i++) {
       var w = wins[i];
       if (!w.offsetParent && getComputedStyle(w).position !== 'fixed') continue; // unsichtbar
-      var scroll = w.querySelector('.mainContentScroll');
+      var scroll = w.querySelector('.mainContentScroll') || w.querySelector('.mainContentBox');
       if (!scroll) continue;
       var parts = [];
       var all = w.querySelectorAll(GROW_SEL);
