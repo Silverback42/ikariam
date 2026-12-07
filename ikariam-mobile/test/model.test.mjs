@@ -191,7 +191,7 @@ test('Hafen-Timer: Abstand, Reisezeit und nächste Stadt', () => {
   const n = H.nearestCity(world, '[58:60]');
   assert.equal(n.name, 'Sparta');
   assert.equal(n.dist, 2);
-  const settings = { shipSpeed: 40, harborHours: 4, harborBuffer: 5 };
+  const settings = { shipSpeed: 40, poseidon: 0, harborHours: 4, harborBuffer: 5 };
   const t = H.compute(world, world.harbors[99], settings, T0);
   assert.equal(t.returnAt, T0 + 4 * HOUR);
   assert.equal(t.travel, 60 * 60000, '2 Inseln bei Tempo 40 = 60 Min');
@@ -201,6 +201,10 @@ test('Hafen-Timer: Abstand, Reisezeit und nächste Stadt', () => {
   assert.equal(H.compute(world, world.harbors[99], settings, t.sendBy + 1).state, 'late');
   assert.equal(H.compute(world, world.harbors[99], settings, T0 + 5 * HOUR).state, 'back');
   assert.equal(H.urgency(world, settings, t.sendBy + 1), 'late');
+  const pos5 = H.compute(world, world.harbors[99], { ...settings, poseidon: 5 }, T0);
+  assert.equal(pos5.speed, 80, 'Dampframme mit Poseidon Stufe 5');
+  assert.equal(pos5.travel, 30 * 60000);
+  assert.equal(H.compute(world, world.harbors[99], { ...settings, poseidon: 1 }, T0).speed, 44);
   // Koordinaten aus einer gesehenen Insel nachschlagen
   const w2 = { ...world, harbors: { 7: { cityId: '7', name: 'X', clearedAt: T0 } }, foreign: { 7: { coords: '[50:51]' } } };
   assert.equal(H.compute(w2, w2.harbors[7], settings, T0).from.name, 'Athen');

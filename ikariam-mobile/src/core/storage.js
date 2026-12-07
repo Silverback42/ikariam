@@ -18,7 +18,8 @@ IKM.storage = (function () {
     theme: 'auto',      // auto | light | dark
     debug: false,
     fabSide: 'right',   // right | left
-    shipSpeed: 40,      // Tempo des Schiffs für den Hafen-Timer
+    shipSpeed: 40,      // Tempo des Schiffs für den Hafen-Timer (Dampframme = 40)
+    poseidon: 5,        // Stufe von Poseidons Brunnen (0 = aus), +10/30/50/70/100 % Tempo
     harborHours: 4,     // Schiffe kommen nach so vielen Stunden zurück
     harborBuffer: 5     // Minuten Puffer beim Losschicken
   };

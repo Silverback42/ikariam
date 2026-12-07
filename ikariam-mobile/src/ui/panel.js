@@ -164,7 +164,7 @@ IKM.ui = (function () {
     if (!key) return;
     var val = el.type === 'checkbox' ? el.checked : el.value;
     if (key === 'staleHours') val = parseInt(val, 10) || 6;
-    if (key === 'shipSpeed' || key === 'harborHours' || key === 'harborBuffer') val = parseInt(val, 10) || 0;
+    if (key === 'shipSpeed' || key === 'harborHours' || key === 'harborBuffer' || key === 'poseidon') val = parseInt(val, 10) || 0;
     settings[key] = val;
     IKM.storage.saveSettings(settings);
     applySettings();

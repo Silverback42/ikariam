@@ -56,8 +56,8 @@ async function run(colorScheme) {
       return route.fulfill({ body: JSON.stringify([['changeView', ['realLong', rows, {}]]]), contentType: 'application/json' });
     }
     if (url.searchParams.get('mock') === 'report') {
-      // Kampfbericht: vor 70 Min gewonnen, Ziel Megara [53:54] (5 Inseln von Athen)
-      const d = new Date(Date.now() - 70 * 60000);
+      // Kampfbericht: vor 145 Min gewonnen, Ziel Megara [53:54] (5 Inseln von Athen)
+      const d = new Date(Date.now() - 145 * 60000);
       const p2 = (n) => String(n).padStart(2, '0');
       const when = `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
       const html = `<div id="militaryAdvisorReportView"><h3>Seeschlacht vor <a href="?view=island&islandId=321&cityId=5555">Megara</a> [53:54]</h3>
@@ -197,7 +197,7 @@ async function run(colorScheme) {
     assert.match(text, /Megara/);
     assert.match(text, /bald losschicken/);
     assert.match(text, /in 15 Min/);
-    assert.match(text, /Von Athen \[50:50\]: ~2 Std 30 Min Fahrt \(Tempo 40\)/);
+    assert.match(text, /Von Athen \[50:50\]: ~1 Std 15 Min Fahrt \(Tempo 40 \+ Poseidon St\. 5 = 80\)/);
     assert.match(text, /Kampfbericht/);
   });
   await shot('9-haefen');

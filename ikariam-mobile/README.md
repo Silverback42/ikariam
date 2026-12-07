@@ -17,7 +17,7 @@ Eigene, fürs Handy gebaute Erweiterung für Ikariam. Sie zeigt auf einen Blick:
 - **Hafen-Timer (⚓)**: Öffnest du nach einem gewonnenen Kampf den Kampfbericht, merkt sich das Skript
   Zielstadt und Uhrzeit. Es zeigt, wann die verbliebenen Schiffe (z. B. Tender) zurück sind (Standard 4 Std)
   und wann du spätestens ein Schiff von deiner nächstgelegenen Stadt losschicken musst
-  (Reisezeit = 20 Min pro Insel bei Tempo 60, Tempo und Puffer einstellbar). Drängt ein Timer, bekommt
+  (Reisezeit = 20 Min pro Insel bei Tempo 60; voreingestellt Dampframme, Tempo 40, mit Poseidons Brunnen Stufe 5 = +100 %; Tempo, Poseidon-Stufe und Puffer einstellbar). Drängt ein Timer, bekommt
   der runde Button ein ⚓ (orange: in 30 Min, rot: jetzt). Timer lassen sich auch von Hand starten.
   Das Schiff schickst du selbst los.
 - **Seite an Bildschirmbreite anpassen**: Schalter in den Einstellungen gegen das ständige Zoomen.

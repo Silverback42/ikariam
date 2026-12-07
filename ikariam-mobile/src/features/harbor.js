@@ -15,7 +15,9 @@ IKM.harbor = (function () {
   var esc = function (s) { return IKM.ui.esc(s); };
   var HOUR = 3600 * 1000;
   var MIN = 60 * 1000;
-  var SOON_MIN = 30; // so viele Minuten vor „losschicken bis“ wird es orange
+  var SOON_MIN = 30;
+  // Poseidons Brunnen: Tempo-Bonus für Kriegs- und Handelsschiffe je Stufe
+  var POSEIDON = [0, 0.1, 0.3, 0.5, 0.7, 1.0]; // so viele Minuten vor „losschicken bis“ wird es orange
 
   function parseCoords(c) {
     var m = /\[?\s*(\d{1,3})\s*:\s*(\d{1,3})\s*\]?/.exec(String(c || ''));
@@ -64,7 +66,9 @@ IKM.harbor = (function () {
    */
   function compute(world, h, settings, now) {
     var hours = M.num(settings.harborHours) || 4;
-    var speed = M.num(settings.shipSpeed) || 40;
+    var base = M.num(settings.shipSpeed) || 40;
+    var pos = POSEIDON[M.num(settings.poseidon)] || 0;
+    var speed = base * (1 + pos);
     var buffer = M.num(settings.harborBuffer) * MIN;
     var coords = targetCoords(world, h);
     var from = coords ? nearestCity(world, coords) : null;
@@ -75,7 +79,7 @@ IKM.harbor = (function () {
     if (now >= returnAt) state = 'back';
     else if (now >= sendBy) state = 'late';
     else if (sendBy - now <= SOON_MIN * MIN) state = 'soon';
-    return { coords: coords, from: from, travel: travel, returnAt: returnAt, sendBy: sendBy, state: state, speed: speed };
+    return { coords: coords, from: from, travel: travel, returnAt: returnAt, sendBy: sendBy, state: state, speed: speed, base: base, poseidon: M.num(settings.poseidon) };
   }
 
   function list(world, settings, now) {
@@ -137,7 +141,8 @@ IKM.harbor = (function () {
     }
     var route = t.from ?
       '<div class="hb-line">Von <b>' + esc(t.from.name) + '</b> ' + esc(t.from.coords) + ': ~' +
-        esc(M.formatHours(t.travel / HOUR)) + ' Fahrt (Tempo ' + t.speed + ')</div>' :
+        esc(M.formatHours(t.travel / HOUR)) + ' Fahrt (Tempo ' + t.base +
+        (t.poseidon ? ' + Poseidon St. ' + t.poseidon + ' = ' + Math.round(t.speed) : '') + ')</div>' :
       '<div class="hb-line warn">Reisezeit unbekannt: Öffne einmal die Insel dieser Stadt.</div>';
     var src = 'Geräumt ' + clock(h.clearedAt, now) +
       (h.source === 'manual' ? ' (von Hand)' : (h.exactTime ? ' (Kampfbericht)' : ' (Bericht ohne Uhrzeit, Öffnungszeit)')) +
@@ -174,8 +179,13 @@ IKM.harbor = (function () {
     };
     return '<section class="card"><div class="card-title">Einstellungen für Häfen</div>' +
       '<label class="setting"><span class="label">Tempo deines Schiffs' +
-        '<small>Steht im Spiel bei der Einheit. Reisezeit = 20 Min pro Insel bei Tempo 60.</small></span>' +
-        '<select data-setting="shipSpeed">' + [20, 30, 40, 50, 60, 80].map(function (v) { return opt(v, String(v), settings.shipSpeed); }).join('') + '</select></label>' +
+        '<small>Steht im Spiel bei der Einheit (Dampframme: 40). Reisezeit = 20 Min pro Insel bei Tempo 60.</small></span>' +
+        '<select data-setting="shipSpeed">' + [20, 30, 40, 50, 60, 80].map(function (v) { return opt(v, v === 40 ? '40 (Dampframme)' : String(v), settings.shipSpeed); }).join('') + '</select></label>' +
+      '<label class="setting"><span class="label">Poseidons Brunnen' +
+        '<small>Wunder aktiv: +10 / 30 / 50 / 70 / 100 % Tempo (Stufe 1 bis 5). Wirkt 4 Std.</small></span>' +
+        '<select data-setting="poseidon">' + [0, 1, 2, 3, 4, 5].map(function (v) {
+          return opt(v, v ? 'Stufe ' + v + ' (+' + Math.round(POSEIDON[v] * 100) + ' %)' : 'aus', settings.poseidon);
+        }).join('') + '</select></label>' +
       '<label class="setting"><span class="label">Schiffe kommen zurück nach</span>' +
         '<select data-setting="harborHours">' + [1, 2, 3, 4, 5, 6, 8].map(function (v) { return opt(v, v + ' Std', settings.harborHours); }).join('') + '</select></label>' +
       '<label class="setting"><span class="label">Puffer<small>So viel früher losschicken.</small></span>' +
