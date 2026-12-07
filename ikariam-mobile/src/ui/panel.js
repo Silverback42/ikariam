@@ -29,7 +29,7 @@ IKM.ui = (function () {
     shadow.innerHTML = '<style>' + IKM.css + '</style>' +
       '<div class="layer">' +
         '<button class="gold-chip" type="button" data-action="gold" aria-label="Gold"></button>' +
-        '<button class="fab" type="button" aria-label="Ikariam Mobile öffnen">' + ICON + '<i class="alert-dot"></i></button>' +
+        '<button class="fab" type="button" aria-label="Ikariam Mobile öffnen">' + ICON + '<i class="alert-dot"></i><i class="harbor-dot">⚓</i></button>' +
         '<div class="panel" role="dialog" aria-label="Ikariam Mobile" lang="de">' +
           '<div class="topbar"><h1 data-action="gold">Übersicht</h1>' +
             '<button class="icon-btn" type="button" data-action="close" aria-label="Schließen">✕</button></div>' +
@@ -40,6 +40,7 @@ IKM.ui = (function () {
             '<button class="tab" role="tab" data-tab="island">Insel</button>' +
             '<button class="tab" role="tab" data-tab="resources">Lager</button>' +
             '<button class="tab" role="tab" data-tab="military">Militär</button>' +
+            '<button class="tab narrow" role="tab" data-tab="harbor" aria-label="Häfen">⚓</button>' +
             '<button class="tab narrow" role="tab" data-tab="settings" aria-label="Einstellungen">⚙</button>' +
           '</div>' +
           '<div class="content"></div>' +
@@ -104,6 +105,8 @@ IKM.ui = (function () {
         state.lastBg = bg;
         if (BG_TABS[bg]) state.tab = BG_TABS[bg];
       }
+      // Drängt ein Hafen-Timer, zuerst die Häfen zeigen.
+      if (IKM.harbor.urgency(IKM.capture.getWorld(), settings, Date.now())) state.tab = 'harbor';
       position();
       render();
       tickTimer = setInterval(render, 30000); // Hochrechnung aktuell halten
@@ -131,6 +134,7 @@ IKM.ui = (function () {
       if (!state.open) setOpen(true); else render();
       content.scrollTop = 0;
     }
+    else if (action === 'harbor-now' || action === 'harbor-del' || action === 'harbor-add') harborAction(action, t);
     else if (action === 'copy-debug') copyDebug();
     else if (action === 'share-debug') shareDebug();
     else if (action === 'reset') {
@@ -143,12 +147,24 @@ IKM.ui = (function () {
     }
   }
 
+  function harborAction(action, t) {
+    var world = IKM.capture.getWorld();
+    if (action === 'harbor-add') {
+      var pick = shadow.querySelector('[data-harbor-pick]');
+      if (!pick || !pick.value) return;
+      IKM.harbor.startNow(world, pick.value, Date.now());
+    } else if (action === 'harbor-now') IKM.harbor.startNow(world, t.getAttribute('data-id'), Date.now());
+    else IKM.harbor.remove(world, t.getAttribute('data-id'));
+    IKM.capture.save();
+  }
+
   function onChange(e) {
     var el = e.target;
     var key = el.getAttribute && el.getAttribute('data-setting');
     if (!key) return;
     var val = el.type === 'checkbox' ? el.checked : el.value;
     if (key === 'staleHours') val = parseInt(val, 10) || 6;
+    if (key === 'shipSpeed' || key === 'harborHours' || key === 'harborBuffer' || key === 'poseidon') val = parseInt(val, 10) || 0;
     settings[key] = val;
     IKM.storage.saveSettings(settings);
     applySettings();
@@ -258,6 +274,11 @@ IKM.ui = (function () {
     var world = IKM.capture.getWorld();
     var alert = world && world.alert && world.alert.active;
     fab.classList.toggle('has-alert', !!alert);
+    var urgent = world ? IKM.harbor.urgency(world, settings, Date.now()) : null;
+    fab.classList.toggle('harbor-soon', urgent === 'soon');
+    fab.classList.toggle('harbor-late', urgent === 'late');
+    var hTab = shadow.querySelector('[data-tab="harbor"]');
+    hTab.classList.toggle('urgent', !!urgent);
     banner.classList.toggle('show', !!alert);
     var now = Date.now();
     var g = IKM.gold.summary(world, now);
@@ -274,6 +295,7 @@ IKM.ui = (function () {
     else if (state.tab === 'island') content.innerHTML = IKM.island.render(world, settings, now, ctx);
     else if (state.tab === 'resources') content.innerHTML = IKM.gold.card(world, now) + IKM.resources.render(world, settings, now, ctx.currentCityId);
     else if (state.tab === 'military') content.innerHTML = IKM.military.render(world, settings, now);
+    else if (state.tab === 'harbor') content.innerHTML = IKM.harbor.render(world, settings, now);
     else content.innerHTML = renderSettings();
     content.scrollTop = scroll;
   }
@@ -286,6 +308,7 @@ IKM.ui = (function () {
     IKM.capture.onChange(render);
     IKM.capture.onChange(function () { IKM.viewport.scheduleStretch(); });
     render();
+    setInterval(function () { if (!state.open) render(); }, 60000); // Hafen-Hinweis am Button aktuell halten
   }
 
   return { start: start, esc: esc, render: render, open: function () { setOpen(true); } };

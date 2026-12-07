@@ -17,7 +17,7 @@ IKM.capture = (function () {
   var SENSITIVE = /actionrequest|token|session|password|passwort|email|mail|login|cookie/i;
 
   var listeners = [];
-  var debugLog = { xhr: [], model: null, dom: null, military: null, errors: [] };
+  var debugLog = { xhr: [], model: null, dom: null, military: null, report: null, errors: [] };
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -318,6 +318,100 @@ IKM.capture = (function () {
     return out;
   }
 
+
+  /* ------------------------------------------------------- Kampfberichte */
+
+  // Ansichten, die Kampfberichte enthalten (Liste oder Einzelbericht). Nicht am echten Spiel bestätigt.
+  var REPORT_VIEW = /combat|report/i;
+  var WIN = /gewonnen|gesiegt|\bsieg\b|siegreich|victor|\bwon\b|\bwin(?:ner|s)?\b/i;
+  var LOSS = /verloren|niederlage|besiegt wurde|defeat|\blost\b/i;
+
+  /** "07.12.2026 14:03:22", "07.12.26 14:03" oder "2026-12-07 14:03" -> ms (Gerätezeit). */
+  function parseGameTime(text) {
+    var m = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})\D{1,4}(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(text);
+    var y, mo, d, h, mi, se;
+    if (m) { d = +m[1]; mo = +m[2]; y = +m[3]; h = +m[4]; mi = +m[5]; se = +(m[6] || 0); }
+    else {
+      m = /(\d{4})-(\d{2})-(\d{2})\D{1,4}(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(text);
+      if (!m) return null;
+      y = +m[1]; mo = +m[2]; d = +m[3]; h = +m[4]; mi = +m[5]; se = +(m[6] || 0);
+    }
+    if (y < 100) y += 2000;
+    var t = new Date(y, mo - 1, d, h, mi, se).getTime();
+    return isFinite(t) ? t : null;
+  }
+
+  function paramOf(href, name) {
+    var m = new RegExp('[?&]' + name + '=(\\d+)').exec(String(href || ''));
+    return m ? m[1] : null;
+  }
+
+  /**
+   * Liest einen Kampfbericht. Ziel ist die erste fremde Stadt, die verlinkt ist
+   * (Links mit cityId=). Ist die erste verlinkte Stadt eine eigene, war es eine
+   * Verteidigung -> null. Ergebnis: { reportId, time, targetCityId, targetName,
+   * islandId, coords, won (true/false/null) }.
+   */
+  function parseCombatReport(root, ownIdList, reportId) {
+    if (!root || !root.querySelectorAll) return null;
+    var own = ownIdList || [];
+    var links = root.querySelectorAll('a[href*="cityId="], a[href*="cityid="]');
+    var target = null;
+    for (var i = 0; i < links.length; i++) {
+      var href = links[i].getAttribute('href') || '';
+      var cid = paramOf(href, 'cityId') || paramOf(href, 'cityid');
+      if (!cid) continue;
+      if (own.indexOf(cid) !== -1) {
+        if (!target && i === 0) return null; // Kampf in eigener Stadt
+        continue;
+      }
+      target = { id: cid, name: textOf(links[i]), islandId: paramOf(href, 'islandId') };
+      break;
+    }
+    if (!target) return null;
+    if (!target.islandId) {
+      var il = root.querySelector('a[href*="islandId="]');
+      if (il) target.islandId = paramOf(il.getAttribute('href'), 'islandId');
+    }
+    var text = textOf(root.body || root);
+    var cm = /\[(\d{1,3}):(\d{1,3})\]/.exec(text);
+    var won = WIN.test(text) ? true : (LOSS.test(text) ? false : null);
+    if (won === true && LOSS.test(text) && !/gewonnen|won/i.test(text)) won = null;
+    var time = parseGameTime(text);
+    return {
+      reportId: reportId || null,
+      time: time,
+      timeFromReport: time !== null,
+      targetCityId: target.id,
+      targetName: target.name.replace(/\s*\[\d+:\d+\]\s*$/, ''),
+      islandId: target.islandId || null,
+      coords: cm ? '[' + cm[1] + ':' + cm[2] + ']' : '',
+      won: won
+    };
+  }
+
+  /**
+   * Bericht oder Berichtsliste: Enthält die Ansicht mehrere Tabellenzeilen mit
+   * eigenem Datum, wird jede Zeile einzeln gelesen (Kampfberichte-Liste),
+   * sonst das Ganze als ein Bericht. Gibt immer ein Array zurück.
+   */
+  function parseCombatReports(root, ownIdList, reportId) {
+    if (!root || !root.querySelectorAll) return [];
+    var rows = root.querySelectorAll('tr');
+    var dated = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (parseGameTime(textOf(rows[i])) !== null && rows[i].querySelector('a[href*="cityId="]')) dated.push(rows[i]);
+    }
+    if (dated.length > 1) {
+      return dated.map(function (row) {
+        var link = row.querySelector('a[href*="combatId="], a[href*="CombatId="]');
+        return parseCombatReport(row, ownIdList, link ? reportIdFrom(link.getAttribute('href')) : null);
+      }).filter(Boolean);
+    }
+    var one = parseCombatReport(root, ownIdList, reportId);
+    return one ? [one] : [];
+  }
+
   /* ------------------------------------------------------- Seite auslesen */
 
   function gameModel() {
@@ -495,8 +589,55 @@ IKM.capture = (function () {
       try { avatar = String(window.ikariam.model.avatarId || ''); } catch (e) { avatar = ''; }
       data.slots.forEach(function (s) { s.own = own.indexOf(s.id) !== -1 || (!!avatar && s.ownerId === avatar); });
       world.screens.island = data;
+      rememberIsland(world, data);
     }
     return true;
+  }
+
+
+  /** Merkt sich fremde Städte und Inselkoordinaten aus der Inselansicht (für die Reisezeit). */
+  function rememberIsland(world, data) {
+    if (!data || !data.id) return;
+    world.islands = world.islands || {};
+    if (data.coords) world.islands[data.id] = data.coords;
+    world.foreign = world.foreign || {};
+    data.slots.forEach(function (s) {
+      if (s.own) return;
+      world.foreign[s.id] = { name: s.name, owner: s.ownerName, islandId: data.id, coords: data.coords, at: Date.now() };
+    });
+    var ids = Object.keys(world.foreign);
+    if (ids.length > 400) {
+      ids.sort(function (a, b) { return world.foreign[a].at - world.foreign[b].at; });
+      ids.slice(0, ids.length - 400).forEach(function (id) { delete world.foreign[id]; });
+    }
+  }
+
+  /** Übernimmt einen Kampfbericht als Hafen-Timer (nur Siege bzw. unklares Ergebnis, nur neuere). */
+  function applyCombatReport(world, r, raw) {
+    debugLog.report = { parsed: r, html: raw ? String(raw).slice(0, 8000) : null };
+    if (!r || r.won === false) return false;
+    world.harbors = world.harbors || {};
+    var cur = world.harbors[r.targetCityId];
+    var time = r.time || Date.now();
+    if (cur && cur.reportId && r.reportId && cur.reportId === r.reportId) return false;
+    if (cur && cur.clearedAt >= time) return false;
+    world.harbors[r.targetCityId] = {
+      cityId: r.targetCityId,
+      name: r.targetName || (cur && cur.name) || ('Stadt ' + r.targetCityId),
+      islandId: r.islandId || (cur && cur.islandId) || null,
+      coords: r.coords || (cur && cur.coords) || '',
+      clearedAt: time,
+      exactTime: !!r.timeFromReport,
+      won: r.won,
+      reportId: r.reportId,
+      source: 'report'
+    };
+    return true;
+  }
+
+  function reportIdFrom(url) {
+    var m = /[?&](?:detailedCombatId|combatId)=(\d+)/i.exec(String(url || ''));
+    return m ? m[1] : null;
   }
 
   function applyAlert(world, a) {
@@ -540,12 +681,19 @@ IKM.capture = (function () {
         var root = document.getElementById('cityMilitary') || document;
         applyMilitary(world, selectedCityId(), parseMilitary(root), root.innerHTML);
       }
+      var vid = currentViewId();
+      if (vid && REPORT_VIEW.test(vid) && document.getElementById(vid)) {
+        var rv = document.getElementById(vid);
+        parseCombatReports(rv, ownIds(world), reportIdFrom(location.search)).forEach(function (r) {
+          applyCombatReport(world, r, rv.innerHTML);
+        });
+      }
       emit();
     } catch (e) { logError(e); }
   }
 
   /** Verarbeitet eine mitgelesene AJAX-Antwort. */
-  function handlePayload(payload) {
+  function handlePayload(payload, url) {
     try {
       var changed = false;
       var header = findWithKey(payload, 'currentResources');
@@ -571,9 +719,20 @@ IKM.capture = (function () {
       if (Array.isArray(payload)) {
         payload.forEach(function (entry) {
           if (!Array.isArray(entry) || entry[0] !== 'changeView' || !Array.isArray(entry[1])) return;
-          if (entry[1][0] !== 'cityMilitary' || typeof entry[1][1] !== 'string') return;
-          var doc = new DOMParser().parseFromString(entry[1][1], 'text/html');
-          changed = applyMilitary(world, selectedCityId(), parseMilitary(doc), entry[1][1]) || changed;
+          var view = String(entry[1][0] || '');
+          if (typeof entry[1][1] !== 'string') return;
+          if (view === 'cityMilitary') {
+            var doc = new DOMParser().parseFromString(entry[1][1], 'text/html');
+            changed = applyMilitary(world, selectedCityId(), parseMilitary(doc), entry[1][1]) || changed;
+          } else if (REPORT_VIEW.test(view)) {
+            var rdoc = new DOMParser().parseFromString(entry[1][1], 'text/html');
+            var reps = parseCombatReports(rdoc, ownIds(world), reportIdFrom(url));
+            if (!reps.length) debugLog.report = { view: view, note: 'kein Ziel erkannt', html: entry[1][1].slice(0, 8000) };
+            reps.forEach(function (rep) {
+              rep.view = view;
+              changed = applyCombatReport(world, rep, entry[1][1]) || changed;
+            });
+          }
         });
       }
       if (changed) emit();
@@ -599,7 +758,7 @@ IKM.capture = (function () {
         var payload;
         try { payload = JSON.parse(text); } catch (e) { return; }
         recordXhr(xhr.responseURL, payload);
-        handlePayload(payload);
+        handlePayload(payload, xhr.responseURL);
       });
       return origSend.apply(this, arguments);
     };
@@ -686,6 +845,7 @@ IKM.capture = (function () {
     backgroundId: backgroundId,
     resetWorld: function () { IKM.storage.clearWorld(); world = IKM.storage.loadWorld(); emit(); },
     onChange: function (cb) { listeners.push(cb); },
+    save: emit,
     debugExport: debugExport,
     // für Tests
     normalizeHeader: normalizeHeader,
@@ -696,6 +856,10 @@ IKM.capture = (function () {
     normalizeGold: normalizeGold,
     normalizeCityScreen: normalizeCityScreen,
     normalizeIslandScreen: normalizeIslandScreen,
-    sanitize: sanitize
+    sanitize: sanitize,
+    parseCombatReport: parseCombatReport,
+    parseCombatReports: parseCombatReports,
+    parseGameTime: parseGameTime,
+    applyCombatReport: applyCombatReport
   };
 })();

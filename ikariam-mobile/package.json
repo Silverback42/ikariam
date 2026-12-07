@@ -1,6 +1,6 @@
 {
   "name": "ikariam-mobile",
-  "version": "0.3.4",
+  "version": "0.4.1",
   "private": true,
   "description": "Handy-taugliche Ressourcen- und Militär-Übersicht für Ikariam (Userscript + MV3-Erweiterung). Nur Anzeige.",
   "license": "MIT",

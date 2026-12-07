@@ -1,8 +1,8 @@
 (function () {
 'use strict';
 var IKM = {};
-IKM.VERSION = "0.3.4";
-IKM.css = ":host { all: initial; }\n* { box-sizing: border-box; }\n\n.layer {\n  --bg: #f6f3ec; --card: #ffffff; --text: #1f1b16; --muted: #6b6257; --line: #e4ddd0;\n  --accent: #8a5a1f; --accent-text: #ffffff; --bar: #ece6da;\n  --ok: #4f8a3a; --high: #d08a1c; --full: #c7362b; --pos: #2f7a2b; --neg: #b3261e;\n  --wood: #8b5a2b; --wine: #8e2c5a; --marble: #9aa3ad; --crystal: #3a8fb7; --sulfur: #c9a227;\n  position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none;\n  font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 16px; line-height: 1.4; color: var(--text);\n  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;\n}\n@media (prefers-color-scheme: dark) {\n  .layer:not([data-theme=\"light\"]) {\n    --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n    --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n    --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n  }\n}\n.layer[data-theme=\"dark\"] {\n  --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n  --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n  --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n}\n\nbutton, select, input { font: inherit; color: inherit; }\na { color: inherit; text-decoration: none; }\n\n/* ---------- schwebender Button ---------- */\n.fab {\n  position: absolute; bottom: 20px; right: 16px; width: 60px; height: 60px; border-radius: 50%;\n  border: 0; background: var(--accent); color: var(--accent-text); pointer-events: auto;\n  box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center;\n  font-size: 26px; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.fab.left { right: auto; left: 16px; }\n.fab svg { width: 28px; height: 28px; }\n.fab .alert-dot {\n  position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%;\n  background: var(--full); border: 2px solid #fff; display: none;\n}\n.fab.has-alert .alert-dot { display: block; }\n.layer.open .fab { display: none; }\n\n/* ---------- Panel ---------- */\n.panel {\n  position: absolute; inset: 0; background: var(--bg); pointer-events: auto;\n  display: none; flex-direction: column; overscroll-behavior: contain;\n}\n.layer.open .panel { display: flex; }\n/* Medienabfragen sehen die (breite) Desktop-Seite, deshalb setzt panel.js die Klasse selbst. */\n.layer.wide .panel { left: auto; width: 480px; box-shadow: -6px 0 24px rgba(0,0,0,.25); }\n.topbar {\n  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px;\n  border-bottom: 1px solid var(--line); background: var(--card);\n}\n.topbar h1 { font-size: 18px; margin: 0; flex: 1; font-weight: 650; }\n.icon-btn {\n  min-width: 48px; min-height: 48px; border: 0; background: transparent; border-radius: 12px;\n  font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center;\n}\n.icon-btn:active { background: var(--line); }\n.tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--line); }\n.tab {\n  flex: 1; min-height: 48px; border: 0; background: transparent; cursor: pointer;\n  font-size: 16px; color: var(--muted); border-bottom: 3px solid transparent;\n}\n.tab[aria-selected=\"true\"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }\n.content {\n  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;\n  padding: 12px 12px 32px;\n}\n\n/* ---------- Angriffs-Hinweis ---------- */\n.alert-banner {\n  display: none; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px;\n  background: var(--full); color: #fff; font-weight: 600;\n}\n.alert-banner.show { display: flex; }\n.alert-banner a { text-decoration: underline; margin-left: auto; padding: 8px 0; }\n\n/* ---------- Karten ---------- */\n.card {\n  background: var(--card); border: 1px solid var(--line); border-radius: 14px;\n  padding: 4px 14px 12px; margin-bottom: 12px;\n}\n.card.is-stale { opacity: .8; }\n.card-head {\n  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 48px;\n  padding: 10px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px;\n}\n.city-name { font-size: 18px; font-weight: 650; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }\n.coords { color: var(--muted); }\n.age { color: var(--muted); font-size: 14px; flex-basis: 100%; }\n.age.stale { color: var(--high); font-weight: 600; }\n.badge { font-size: 12px; background: var(--accent); color: var(--accent-text); border-radius: 8px; padding: 1px 7px; vertical-align: 2px; text-decoration: none; display: inline-block; }\n.card-title { font-weight: 650; padding: 10px 0 8px; }\n.hint { color: var(--muted); margin: 6px 0; }\n.hint.big { font-size: 17px; padding: 24px 8px; text-align: center; }\n.hint.small { font-size: 14px; margin: 2px 0; }\n\n.res { padding: 6px 0; }\n.res-head, .res-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }\n.res-name { display: inline-flex; align-items: center; gap: 6px; }\n.res-amount { font-variant-numeric: tabular-nums; font-weight: 600; }\n.res-amount small { color: var(--muted); font-weight: 400; font-size: 14px; }\n.res-foot { font-size: 14px; }\n.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }\n.dot-wood { background: var(--wood); } .dot-wine { background: var(--wine); }\n.dot-marble { background: var(--marble); } .dot-crystal { background: var(--crystal); }\n.dot-sulfur { background: var(--sulfur); }\n.bar { height: 10px; background: var(--bar); border-radius: 5px; overflow: hidden; margin: 4px 0; }\n.fill { height: 100%; border-radius: 5px; }\n.fill-ok { background: var(--ok); } .fill-high { background: var(--high); } .fill-full { background: var(--full); }\n.rate { font-variant-numeric: tabular-nums; color: var(--muted); }\n.rate.pos { color: var(--pos); } .rate.neg { color: var(--neg); }\n.note { color: var(--muted); }\n.note.warn { color: var(--full); font-weight: 600; }\n\n.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }\n.sum-cell { display: flex; flex-direction: column; }\n.sum-cell strong { font-size: 18px; font-variant-numeric: tabular-nums; }\n.sum-cell .rate { font-size: 14px; }\n\n.mil-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; }\n.mil-title { font-weight: 600; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; margin: 4px 0; }\n.mil-list { list-style: none; margin: 0; padding: 0; }\n.mil-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }\n.mil-list li:last-child { border-bottom: 0; }\n.mil-list strong { font-variant-numeric: tabular-nums; }\n\n/* ---------- Einstellungen ---------- */\n.setting {\n  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px;\n  padding: 8px 0; border-bottom: 1px solid var(--line);\n}\n.setting:last-child { border-bottom: 0; }\n.setting .label { flex: 1; }\n.setting .label small { display: block; color: var(--muted); font-size: 14px; }\n.switch { position: relative; width: 56px; height: 32px; flex: none; }\n.switch input { position: absolute; inset: -8px; opacity: 0; width: 72px; height: 48px; margin: 0; cursor: pointer; z-index: 1; }\n.switch span { position: absolute; inset: 0; background: var(--bar); border-radius: 16px; transition: background .15s; }\n.switch span::after {\n  content: \"\"; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;\n  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s;\n}\n.switch input:checked + span { background: var(--accent); }\n.switch input:checked + span::after { transform: translateX(24px); }\nselect { min-height: 44px; min-width: 120px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }\n.btn {\n  min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line);\n  background: var(--card); cursor: pointer; font-weight: 600;\n}\n.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }\n.btn.danger { color: var(--full); }\n.btn-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 0; }\ntextarea.debug {\n  width: 100%; height: 160px; font: 12px/1.3 ui-monospace, monospace; border-radius: 10px;\n  border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 8px; display: none;\n}\ntextarea.debug.show { display: block; }\n.status { color: var(--pos); font-size: 14px; min-height: 20px; }\n.footer-note { color: var(--muted); font-size: 14px; padding: 8px 2px; }\n\n/* ---------- Gold-Chip über dem Button ---------- */\n.gold-chip {\n  position: absolute; bottom: 88px; right: 12px; pointer-events: auto; display: none;\n  flex-direction: column; align-items: flex-end; gap: 0; min-height: 44px; padding: 4px 12px;\n  border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text);\n  box-shadow: 0 3px 10px rgba(0,0,0,.25); font-size: 14px; line-height: 1.25; font-weight: 600;\n  font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.gold-chip.show { display: flex; }\n.gold-chip.left { right: auto; left: 12px; align-items: flex-start; }\n.gold-chip .rate { font-size: 13px; }\n.layer.no-chip .gold-chip, .layer.open .gold-chip { display: none; }\n.topbar h1 { font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.topbar h1 .rate { font-size: 15px; font-weight: 600; margin-left: 6px; }\n.tab.narrow { flex: 0 0 52px; font-size: 20px; }\n.tab { font-size: 15px; padding: 0 2px; }\n\n/* ---------- Gold-Karte ---------- */\n.gold-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }\n.gold-main strong { font-size: 26px; font-variant-numeric: tabular-nums; }\n.rate.big { font-size: 18px; font-weight: 650; }\n.gold-list { margin-top: 6px; }\n\n/* ---------- Stadt / Insel ---------- */\n.city-name.plain { text-decoration: none; }\n.badge.alt { background: var(--line); color: var(--text); }\n.busy-line { margin: 6px 0; font-weight: 600; color: var(--high); }\n.city-head { padding-bottom: 6px; }\n.city-head .btn-row { padding: 4px 0 6px; }\n.b-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }\n.layer.wide .b-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.b-tile {\n  display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 10px; text-align: left;\n  background: var(--card); border: 1px solid var(--line); border-radius: 12px; cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.b-tile:active, .i-row:active { background: var(--line); }\n.b-tile.is-busy { border-color: var(--high); box-shadow: inset 0 0 0 1px var(--high); }\n.b-tile.can-up { border-color: var(--ok); }\n.b-tile.free { border-style: dashed; color: var(--muted); min-height: 48px; }\n.b-icon { font-size: 22px; width: 28px; text-align: center; flex: none; }\n.b-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.b-name { font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }\n.b-status { font-size: 12px; color: var(--muted); }\n.b-status.busy { color: var(--high); font-weight: 600; }\n.b-status.up { color: var(--pos); }\n.b-level {\n  flex: none; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; background: var(--accent);\n  color: var(--accent-text); font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center;\n  font-variant-numeric: tabular-nums;\n}\n.b-level.small { min-width: 32px; height: 32px; font-size: 15px; }\n.dot.big { width: 18px; height: 18px; }\n.list-card { padding: 2px 0; overflow: hidden; }\n.i-row {\n  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; text-align: left;\n  background: transparent; border: 0; border-bottom: 1px solid var(--line); cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.i-row:last-child { border-bottom: 0; }\n.i-row.own { background: color-mix(in srgb, var(--accent) 12%, transparent); }\n.i-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.i-owner { font-size: 14px; color: var(--muted); }\n.i-owner b { color: var(--text); font-weight: 600; }\n.state { font-size: 12px; border-radius: 6px; padding: 0 6px; background: var(--line); color: var(--text); }\n.st-inactive .state { background: var(--high); color: #fff; }\n.st-vacation .state { background: var(--crystal); color: #fff; }\n.chev { color: var(--muted); font-size: 24px; }\n";
+IKM.VERSION = "0.4.1";
+IKM.css = ":host { all: initial; }\n* { box-sizing: border-box; }\n\n.layer {\n  --bg: #f6f3ec; --card: #ffffff; --text: #1f1b16; --muted: #6b6257; --line: #e4ddd0;\n  --accent: #8a5a1f; --accent-text: #ffffff; --bar: #ece6da;\n  --ok: #4f8a3a; --high: #d08a1c; --full: #c7362b; --pos: #2f7a2b; --neg: #b3261e;\n  --wood: #8b5a2b; --wine: #8e2c5a; --marble: #9aa3ad; --crystal: #3a8fb7; --sulfur: #c9a227;\n  position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none;\n  font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 16px; line-height: 1.4; color: var(--text);\n  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;\n}\n@media (prefers-color-scheme: dark) {\n  .layer:not([data-theme=\"light\"]) {\n    --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n    --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n    --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n  }\n}\n.layer[data-theme=\"dark\"] {\n  --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n  --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n  --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n}\n\nbutton, select, input { font: inherit; color: inherit; }\na { color: inherit; text-decoration: none; }\n\n/* ---------- schwebender Button ---------- */\n.fab {\n  position: absolute; bottom: 20px; right: 16px; width: 60px; height: 60px; border-radius: 50%;\n  border: 0; background: var(--accent); color: var(--accent-text); pointer-events: auto;\n  box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center;\n  font-size: 26px; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.fab.left { right: auto; left: 16px; }\n.fab svg { width: 28px; height: 28px; }\n.fab .alert-dot {\n  position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%;\n  background: var(--full); border: 2px solid #fff; display: none;\n}\n.fab.has-alert .alert-dot { display: block; }\n.layer.open .fab { display: none; }\n\n/* ---------- Panel ---------- */\n.panel {\n  position: absolute; inset: 0; background: var(--bg); pointer-events: auto;\n  display: none; flex-direction: column; overscroll-behavior: contain;\n}\n.layer.open .panel { display: flex; }\n/* Medienabfragen sehen die (breite) Desktop-Seite, deshalb setzt panel.js die Klasse selbst. */\n.layer.wide .panel { left: auto; width: 480px; box-shadow: -6px 0 24px rgba(0,0,0,.25); }\n.topbar {\n  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px;\n  border-bottom: 1px solid var(--line); background: var(--card);\n}\n.topbar h1 { font-size: 18px; margin: 0; flex: 1; font-weight: 650; }\n.icon-btn {\n  min-width: 48px; min-height: 48px; border: 0; background: transparent; border-radius: 12px;\n  font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center;\n}\n.icon-btn:active { background: var(--line); }\n.tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--line); }\n.tab {\n  flex: 1; min-height: 48px; border: 0; background: transparent; cursor: pointer;\n  font-size: 16px; color: var(--muted); border-bottom: 3px solid transparent;\n}\n.tab[aria-selected=\"true\"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }\n.content {\n  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;\n  padding: 12px 12px 32px;\n}\n\n/* ---------- Angriffs-Hinweis ---------- */\n.alert-banner {\n  display: none; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px;\n  background: var(--full); color: #fff; font-weight: 600;\n}\n.alert-banner.show { display: flex; }\n.alert-banner a { text-decoration: underline; margin-left: auto; padding: 8px 0; }\n\n/* ---------- Karten ---------- */\n.card {\n  background: var(--card); border: 1px solid var(--line); border-radius: 14px;\n  padding: 4px 14px 12px; margin-bottom: 12px;\n}\n.card.is-stale { opacity: .8; }\n.card-head {\n  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 48px;\n  padding: 10px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px;\n}\n.city-name { font-size: 18px; font-weight: 650; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }\n.coords { color: var(--muted); }\n.age { color: var(--muted); font-size: 14px; flex-basis: 100%; }\n.age.stale { color: var(--high); font-weight: 600; }\n.badge { font-size: 12px; background: var(--accent); color: var(--accent-text); border-radius: 8px; padding: 1px 7px; vertical-align: 2px; text-decoration: none; display: inline-block; }\n.card-title { font-weight: 650; padding: 10px 0 8px; }\n.hint { color: var(--muted); margin: 6px 0; }\n.hint.big { font-size: 17px; padding: 24px 8px; text-align: center; }\n.hint.small { font-size: 14px; margin: 2px 0; }\n\n.res { padding: 6px 0; }\n.res-head, .res-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }\n.res-name { display: inline-flex; align-items: center; gap: 6px; }\n.res-amount { font-variant-numeric: tabular-nums; font-weight: 600; }\n.res-amount small { color: var(--muted); font-weight: 400; font-size: 14px; }\n.res-foot { font-size: 14px; }\n.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }\n.dot-wood { background: var(--wood); } .dot-wine { background: var(--wine); }\n.dot-marble { background: var(--marble); } .dot-crystal { background: var(--crystal); }\n.dot-sulfur { background: var(--sulfur); }\n.bar { height: 10px; background: var(--bar); border-radius: 5px; overflow: hidden; margin: 4px 0; }\n.fill { height: 100%; border-radius: 5px; }\n.fill-ok { background: var(--ok); } .fill-high { background: var(--high); } .fill-full { background: var(--full); }\n.rate { font-variant-numeric: tabular-nums; color: var(--muted); }\n.rate.pos { color: var(--pos); } .rate.neg { color: var(--neg); }\n.note { color: var(--muted); }\n.note.warn { color: var(--full); font-weight: 600; }\n\n.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }\n.sum-cell { display: flex; flex-direction: column; }\n.sum-cell strong { font-size: 18px; font-variant-numeric: tabular-nums; }\n.sum-cell .rate { font-size: 14px; }\n\n.mil-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; }\n.mil-title { font-weight: 600; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; margin: 4px 0; }\n.mil-list { list-style: none; margin: 0; padding: 0; }\n.mil-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }\n.mil-list li:last-child { border-bottom: 0; }\n.mil-list strong { font-variant-numeric: tabular-nums; }\n\n/* ---------- Einstellungen ---------- */\n.setting {\n  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px;\n  padding: 8px 0; border-bottom: 1px solid var(--line);\n}\n.setting:last-child { border-bottom: 0; }\n.setting .label { flex: 1; }\n.setting .label small { display: block; color: var(--muted); font-size: 14px; }\n.switch { position: relative; width: 56px; height: 32px; flex: none; }\n.switch input { position: absolute; inset: -8px; opacity: 0; width: 72px; height: 48px; margin: 0; cursor: pointer; z-index: 1; }\n.switch span { position: absolute; inset: 0; background: var(--bar); border-radius: 16px; transition: background .15s; }\n.switch span::after {\n  content: \"\"; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;\n  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s;\n}\n.switch input:checked + span { background: var(--accent); }\n.switch input:checked + span::after { transform: translateX(24px); }\nselect { min-height: 44px; min-width: 120px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }\n.btn {\n  min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line);\n  background: var(--card); cursor: pointer; font-weight: 600;\n}\n.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }\n.btn.danger { color: var(--full); }\n.btn-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 0; }\ntextarea.debug {\n  width: 100%; height: 160px; font: 12px/1.3 ui-monospace, monospace; border-radius: 10px;\n  border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 8px; display: none;\n}\ntextarea.debug.show { display: block; }\n.status { color: var(--pos); font-size: 14px; min-height: 20px; }\n.footer-note { color: var(--muted); font-size: 14px; padding: 8px 2px; }\n\n/* ---------- Gold-Chip über dem Button ---------- */\n.gold-chip {\n  position: absolute; bottom: 88px; right: 12px; pointer-events: auto; display: none;\n  flex-direction: column; align-items: flex-end; gap: 0; min-height: 44px; padding: 4px 12px;\n  border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text);\n  box-shadow: 0 3px 10px rgba(0,0,0,.25); font-size: 14px; line-height: 1.25; font-weight: 600;\n  font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.gold-chip.show { display: flex; }\n.gold-chip.left { right: auto; left: 12px; align-items: flex-start; }\n.gold-chip .rate { font-size: 13px; }\n.layer.no-chip .gold-chip, .layer.open .gold-chip { display: none; }\n.topbar h1 { font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.topbar h1 .rate { font-size: 15px; font-weight: 600; margin-left: 6px; }\n.tab.narrow { flex: 0 0 52px; font-size: 20px; }\n.tab { font-size: 15px; padding: 0 2px; }\n\n/* ---------- Gold-Karte ---------- */\n.gold-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }\n.gold-main strong { font-size: 26px; font-variant-numeric: tabular-nums; }\n.rate.big { font-size: 18px; font-weight: 650; }\n.gold-list { margin-top: 6px; }\n\n/* ---------- Stadt / Insel ---------- */\n.city-name.plain { text-decoration: none; }\n.badge.alt { background: var(--line); color: var(--text); }\n.busy-line { margin: 6px 0; font-weight: 600; color: var(--high); }\n.city-head { padding-bottom: 6px; }\n.city-head .btn-row { padding: 4px 0 6px; }\n.b-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }\n.layer.wide .b-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.b-tile {\n  display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 10px; text-align: left;\n  background: var(--card); border: 1px solid var(--line); border-radius: 12px; cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.b-tile:active, .i-row:active { background: var(--line); }\n.b-tile.is-busy { border-color: var(--high); box-shadow: inset 0 0 0 1px var(--high); }\n.b-tile.can-up { border-color: var(--ok); }\n.b-tile.free { border-style: dashed; color: var(--muted); min-height: 48px; }\n.b-icon { font-size: 22px; width: 28px; text-align: center; flex: none; }\n.b-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.b-name { font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }\n.b-status { font-size: 12px; color: var(--muted); }\n.b-status.busy { color: var(--high); font-weight: 600; }\n.b-status.up { color: var(--pos); }\n.b-level {\n  flex: none; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; background: var(--accent);\n  color: var(--accent-text); font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center;\n  font-variant-numeric: tabular-nums;\n}\n.b-level.small { min-width: 32px; height: 32px; font-size: 15px; }\n.dot.big { width: 18px; height: 18px; }\n.list-card { padding: 2px 0; overflow: hidden; }\n.i-row {\n  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; text-align: left;\n  background: transparent; border: 0; border-bottom: 1px solid var(--line); cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.i-row:last-child { border-bottom: 0; }\n.i-row.own { background: color-mix(in srgb, var(--accent) 12%, transparent); }\n.i-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.i-owner { font-size: 14px; color: var(--muted); }\n.i-owner b { color: var(--text); font-weight: 600; }\n.state { font-size: 12px; border-radius: 6px; padding: 0 6px; background: var(--line); color: var(--text); }\n.st-inactive .state { background: var(--high); color: #fff; }\n.st-vacation .state { background: var(--crystal); color: #fff; }\n.chev { color: var(--muted); font-size: 24px; }\n\n/* ---------- Hafen-Timer ---------- */\n.fab .harbor-dot {\n  position: absolute; bottom: -2px; left: -2px; min-width: 22px; height: 22px; border-radius: 11px; font-size: 13px;\n  font-style: normal; line-height: 22px; text-align: center; background: var(--high); color: #fff;\n  border: 2px solid #fff; display: none;\n}\n.fab.harbor-soon .harbor-dot { display: block; }\n.fab.harbor-late .harbor-dot { display: block; background: var(--full); }\n.tab.urgent { color: var(--high); font-weight: 700; }\n.hb-main { font-size: 17px; margin: 4px 0; }\n.hb-main strong { font-size: 22px; font-variant-numeric: tabular-nums; }\n.hb-in { color: var(--muted); font-size: 15px; }\n.hb-line { color: var(--muted); font-size: 14px; margin: 2px 0; }\n.hb-line b { color: var(--text); font-weight: 600; }\n.hb-line.warn { color: var(--high); font-weight: 600; }\n.hb-badge { font-size: 13px; font-weight: 700; border-radius: 8px; padding: 1px 8px; background: var(--line); }\n.hb-soon { border-color: var(--high); box-shadow: inset 0 0 0 1px var(--high); }\n.hb-soon .hb-badge { background: var(--high); color: #fff; }\n.hb-late { border-color: var(--full); box-shadow: inset 0 0 0 2px var(--full); }\n.hb-late .hb-badge { background: var(--full); color: #fff; }\n.hb-back { opacity: .7; }\n.card select[data-harbor-pick] { flex: 1; min-width: 0; }\n";
 // ---- src/core/model.js ----
 /*
  * Reine Berechnungsfunktionen (kein DOM, kein Speicher) – werden mit Node getestet.
@@ -184,7 +184,11 @@ IKM.storage = (function () {
     staleHours: 6,
     theme: 'auto',      // auto | light | dark
     debug: false,
-    fabSide: 'right'    // right | left
+    fabSide: 'right',   // right | left
+    shipSpeed: 40,      // Tempo des Schiffs für den Hafen-Timer (Dampframme = 40)
+    poseidon: 5,        // Stufe von Poseidons Brunnen (0 = aus), +10/30/50/70/100 % Tempo
+    harborHours: 4,     // Schiffe kommen nach so vielen Stunden zurück
+    harborBuffer: 5     // Minuten Puffer beim Losschicken
   };
 
   function worldKey(host) {
@@ -269,7 +273,7 @@ IKM.capture = (function () {
   var SENSITIVE = /actionrequest|token|session|password|passwort|email|mail|login|cookie/i;
 
   var listeners = [];
-  var debugLog = { xhr: [], model: null, dom: null, military: null, errors: [] };
+  var debugLog = { xhr: [], model: null, dom: null, military: null, report: null, errors: [] };
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -570,6 +574,100 @@ IKM.capture = (function () {
     return out;
   }
 
+
+  /* ------------------------------------------------------- Kampfberichte */
+
+  // Ansichten, die Kampfberichte enthalten (Liste oder Einzelbericht). Nicht am echten Spiel bestätigt.
+  var REPORT_VIEW = /combat|report/i;
+  var WIN = /gewonnen|gesiegt|\bsieg\b|siegreich|victor|\bwon\b|\bwin(?:ner|s)?\b/i;
+  var LOSS = /verloren|niederlage|besiegt wurde|defeat|\blost\b/i;
+
+  /** "07.12.2026 14:03:22", "07.12.26 14:03" oder "2026-12-07 14:03" -> ms (Gerätezeit). */
+  function parseGameTime(text) {
+    var m = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})\D{1,4}(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(text);
+    var y, mo, d, h, mi, se;
+    if (m) { d = +m[1]; mo = +m[2]; y = +m[3]; h = +m[4]; mi = +m[5]; se = +(m[6] || 0); }
+    else {
+      m = /(\d{4})-(\d{2})-(\d{2})\D{1,4}(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(text);
+      if (!m) return null;
+      y = +m[1]; mo = +m[2]; d = +m[3]; h = +m[4]; mi = +m[5]; se = +(m[6] || 0);
+    }
+    if (y < 100) y += 2000;
+    var t = new Date(y, mo - 1, d, h, mi, se).getTime();
+    return isFinite(t) ? t : null;
+  }
+
+  function paramOf(href, name) {
+    var m = new RegExp('[?&]' + name + '=(\\d+)').exec(String(href || ''));
+    return m ? m[1] : null;
+  }
+
+  /**
+   * Liest einen Kampfbericht. Ziel ist die erste fremde Stadt, die verlinkt ist
+   * (Links mit cityId=). Ist die erste verlinkte Stadt eine eigene, war es eine
+   * Verteidigung -> null. Ergebnis: { reportId, time, targetCityId, targetName,
+   * islandId, coords, won (true/false/null) }.
+   */
+  function parseCombatReport(root, ownIdList, reportId) {
+    if (!root || !root.querySelectorAll) return null;
+    var own = ownIdList || [];
+    var links = root.querySelectorAll('a[href*="cityId="], a[href*="cityid="]');
+    var target = null;
+    for (var i = 0; i < links.length; i++) {
+      var href = links[i].getAttribute('href') || '';
+      var cid = paramOf(href, 'cityId') || paramOf(href, 'cityid');
+      if (!cid) continue;
+      if (own.indexOf(cid) !== -1) {
+        if (!target && i === 0) return null; // Kampf in eigener Stadt
+        continue;
+      }
+      target = { id: cid, name: textOf(links[i]), islandId: paramOf(href, 'islandId') };
+      break;
+    }
+    if (!target) return null;
+    if (!target.islandId) {
+      var il = root.querySelector('a[href*="islandId="]');
+      if (il) target.islandId = paramOf(il.getAttribute('href'), 'islandId');
+    }
+    var text = textOf(root.body || root);
+    var cm = /\[(\d{1,3}):(\d{1,3})\]/.exec(text);
+    var won = WIN.test(text) ? true : (LOSS.test(text) ? false : null);
+    if (won === true && LOSS.test(text) && !/gewonnen|won/i.test(text)) won = null;
+    var time = parseGameTime(text);
+    return {
+      reportId: reportId || null,
+      time: time,
+      timeFromReport: time !== null,
+      targetCityId: target.id,
+      targetName: target.name.replace(/\s*\[\d+:\d+\]\s*$/, ''),
+      islandId: target.islandId || null,
+      coords: cm ? '[' + cm[1] + ':' + cm[2] + ']' : '',
+      won: won
+    };
+  }
+
+  /**
+   * Bericht oder Berichtsliste: Enthält die Ansicht mehrere Tabellenzeilen mit
+   * eigenem Datum, wird jede Zeile einzeln gelesen (Kampfberichte-Liste),
+   * sonst das Ganze als ein Bericht. Gibt immer ein Array zurück.
+   */
+  function parseCombatReports(root, ownIdList, reportId) {
+    if (!root || !root.querySelectorAll) return [];
+    var rows = root.querySelectorAll('tr');
+    var dated = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (parseGameTime(textOf(rows[i])) !== null && rows[i].querySelector('a[href*="cityId="]')) dated.push(rows[i]);
+    }
+    if (dated.length > 1) {
+      return dated.map(function (row) {
+        var link = row.querySelector('a[href*="combatId="], a[href*="CombatId="]');
+        return parseCombatReport(row, ownIdList, link ? reportIdFrom(link.getAttribute('href')) : null);
+      }).filter(Boolean);
+    }
+    var one = parseCombatReport(root, ownIdList, reportId);
+    return one ? [one] : [];
+  }
+
   /* ------------------------------------------------------- Seite auslesen */
 
   function gameModel() {
@@ -747,8 +845,55 @@ IKM.capture = (function () {
       try { avatar = String(window.ikariam.model.avatarId || ''); } catch (e) { avatar = ''; }
       data.slots.forEach(function (s) { s.own = own.indexOf(s.id) !== -1 || (!!avatar && s.ownerId === avatar); });
       world.screens.island = data;
+      rememberIsland(world, data);
     }
     return true;
+  }
+
+
+  /** Merkt sich fremde Städte und Inselkoordinaten aus der Inselansicht (für die Reisezeit). */
+  function rememberIsland(world, data) {
+    if (!data || !data.id) return;
+    world.islands = world.islands || {};
+    if (data.coords) world.islands[data.id] = data.coords;
+    world.foreign = world.foreign || {};
+    data.slots.forEach(function (s) {
+      if (s.own) return;
+      world.foreign[s.id] = { name: s.name, owner: s.ownerName, islandId: data.id, coords: data.coords, at: Date.now() };
+    });
+    var ids = Object.keys(world.foreign);
+    if (ids.length > 400) {
+      ids.sort(function (a, b) { return world.foreign[a].at - world.foreign[b].at; });
+      ids.slice(0, ids.length - 400).forEach(function (id) { delete world.foreign[id]; });
+    }
+  }
+
+  /** Übernimmt einen Kampfbericht als Hafen-Timer (nur Siege bzw. unklares Ergebnis, nur neuere). */
+  function applyCombatReport(world, r, raw) {
+    debugLog.report = { parsed: r, html: raw ? String(raw).slice(0, 8000) : null };
+    if (!r || r.won === false) return false;
+    world.harbors = world.harbors || {};
+    var cur = world.harbors[r.targetCityId];
+    var time = r.time || Date.now();
+    if (cur && cur.reportId && r.reportId && cur.reportId === r.reportId) return false;
+    if (cur && cur.clearedAt >= time) return false;
+    world.harbors[r.targetCityId] = {
+      cityId: r.targetCityId,
+      name: r.targetName || (cur && cur.name) || ('Stadt ' + r.targetCityId),
+      islandId: r.islandId || (cur && cur.islandId) || null,
+      coords: r.coords || (cur && cur.coords) || '',
+      clearedAt: time,
+      exactTime: !!r.timeFromReport,
+      won: r.won,
+      reportId: r.reportId,
+      source: 'report'
+    };
+    return true;
+  }
+
+  function reportIdFrom(url) {
+    var m = /[?&](?:detailedCombatId|combatId)=(\d+)/i.exec(String(url || ''));
+    return m ? m[1] : null;
   }
 
   function applyAlert(world, a) {
@@ -792,12 +937,19 @@ IKM.capture = (function () {
         var root = document.getElementById('cityMilitary') || document;
         applyMilitary(world, selectedCityId(), parseMilitary(root), root.innerHTML);
       }
+      var vid = currentViewId();
+      if (vid && REPORT_VIEW.test(vid) && document.getElementById(vid)) {
+        var rv = document.getElementById(vid);
+        parseCombatReports(rv, ownIds(world), reportIdFrom(location.search)).forEach(function (r) {
+          applyCombatReport(world, r, rv.innerHTML);
+        });
+      }
       emit();
     } catch (e) { logError(e); }
   }
 
   /** Verarbeitet eine mitgelesene AJAX-Antwort. */
-  function handlePayload(payload) {
+  function handlePayload(payload, url) {
     try {
       var changed = false;
       var header = findWithKey(payload, 'currentResources');
@@ -823,9 +975,20 @@ IKM.capture = (function () {
       if (Array.isArray(payload)) {
         payload.forEach(function (entry) {
           if (!Array.isArray(entry) || entry[0] !== 'changeView' || !Array.isArray(entry[1])) return;
-          if (entry[1][0] !== 'cityMilitary' || typeof entry[1][1] !== 'string') return;
-          var doc = new DOMParser().parseFromString(entry[1][1], 'text/html');
-          changed = applyMilitary(world, selectedCityId(), parseMilitary(doc), entry[1][1]) || changed;
+          var view = String(entry[1][0] || '');
+          if (typeof entry[1][1] !== 'string') return;
+          if (view === 'cityMilitary') {
+            var doc = new DOMParser().parseFromString(entry[1][1], 'text/html');
+            changed = applyMilitary(world, selectedCityId(), parseMilitary(doc), entry[1][1]) || changed;
+          } else if (REPORT_VIEW.test(view)) {
+            var rdoc = new DOMParser().parseFromString(entry[1][1], 'text/html');
+            var reps = parseCombatReports(rdoc, ownIds(world), reportIdFrom(url));
+            if (!reps.length) debugLog.report = { view: view, note: 'kein Ziel erkannt', html: entry[1][1].slice(0, 8000) };
+            reps.forEach(function (rep) {
+              rep.view = view;
+              changed = applyCombatReport(world, rep, entry[1][1]) || changed;
+            });
+          }
         });
       }
       if (changed) emit();
@@ -851,7 +1014,7 @@ IKM.capture = (function () {
         var payload;
         try { payload = JSON.parse(text); } catch (e) { return; }
         recordXhr(xhr.responseURL, payload);
-        handlePayload(payload);
+        handlePayload(payload, xhr.responseURL);
       });
       return origSend.apply(this, arguments);
     };
@@ -938,6 +1101,7 @@ IKM.capture = (function () {
     backgroundId: backgroundId,
     resetWorld: function () { IKM.storage.clearWorld(); world = IKM.storage.loadWorld(); emit(); },
     onChange: function (cb) { listeners.push(cb); },
+    save: emit,
     debugExport: debugExport,
     // für Tests
     normalizeHeader: normalizeHeader,
@@ -948,7 +1112,11 @@ IKM.capture = (function () {
     normalizeGold: normalizeGold,
     normalizeCityScreen: normalizeCityScreen,
     normalizeIslandScreen: normalizeIslandScreen,
-    sanitize: sanitize
+    sanitize: sanitize,
+    parseCombatReport: parseCombatReport,
+    parseCombatReports: parseCombatReports,
+    parseGameTime: parseGameTime,
+    applyCombatReport: applyCombatReport
   };
 })();
 
@@ -1665,6 +1833,248 @@ IKM.military = (function () {
   return { render: render };
 })();
 
+// ---- src/features/harbor.js ----
+/*
+ * Hafen-Timer: Nach einem gewonnenen Kampf um einen Hafen kommen dort
+ * verbliebene Schiffe (z. B. Tender) nach einigen Stunden zurück. Der Timer
+ * zeigt pro Zielstadt, wann sie zurück sind und wann du spätestens ein Schiff
+ * von deiner nächstgelegenen Stadt losschicken musst. Nur Anzeige: losschicken
+ * musst du selbst.
+ *
+ * Reisezeit nach Ikariam-Formel: 20 Minuten pro Insel-Abstand bei Tempo 60,
+ * also Minuten = Abstand × 1200 / Tempo. Gleiche Insel zählt als Abstand 0,5.
+ */
+IKM.harbor = (function () {
+  'use strict';
+
+  var M = IKM.model;
+  var esc = function (s) { return IKM.ui.esc(s); };
+  var HOUR = 3600 * 1000;
+  var MIN = 60 * 1000;
+  var SOON_MIN = 30;
+  // Poseidons Brunnen: Tempo-Bonus für Kriegs- und Handelsschiffe je Stufe
+  var POSEIDON = [0, 0.1, 0.3, 0.5, 0.7, 1.0]; // so viele Minuten vor „losschicken bis“ wird es orange
+
+  function parseCoords(c) {
+    var m = /\[?\s*(\d{1,3})\s*:\s*(\d{1,3})\s*\]?/.exec(String(c || ''));
+    return m ? { x: +m[1], y: +m[2] } : null;
+  }
+
+  /** Abstand in Inseln, gleiche Insel = 0,5. null bei fehlenden Koordinaten. */
+  function distance(a, b) {
+    a = parseCoords(a); b = parseCoords(b);
+    if (!a || !b) return null;
+    var d = Math.sqrt(Math.pow(a.x - b.x, 2) + Math.pow(a.y - b.y, 2));
+    return d === 0 ? 0.5 : d;
+  }
+
+  /** Reisezeit in Millisekunden. */
+  function travelMs(dist, speed) {
+    if (dist === null || dist === undefined || !(speed > 0)) return null;
+    return Math.round(dist * 1200 / speed * MIN);
+  }
+
+  /** Eigene Stadt mit dem kürzesten Weg zu den Koordinaten. */
+  function nearestCity(world, coords) {
+    var best = null;
+    (world.order || []).forEach(function (id) {
+      var c = world.cities[id];
+      if (!c) return;
+      var d = distance(c.coords, coords);
+      if (d === null) return;
+      if (!best || d < best.dist) best = { id: id, name: c.name, coords: c.coords, dist: d };
+    });
+    return best;
+  }
+
+  /** Zielkoordinaten: aus dem Bericht, sonst aus gesehenen Inseln. */
+  function targetCoords(world, h) {
+    if (h.coords) return h.coords;
+    var f = world.foreign && world.foreign[h.cityId];
+    if (f && f.coords) return f.coords;
+    if (h.islandId && world.islands && world.islands[h.islandId]) return world.islands[h.islandId];
+    return '';
+  }
+
+  /**
+   * Rechnet einen Timer aus. state: 'ok' | 'soon' | 'late' (losschicken-Zeit
+   * vorbei, Schiffe aber noch nicht zurück) | 'back' (Schiffe zurück).
+   */
+  function compute(world, h, settings, now) {
+    var hours = M.num(settings.harborHours) || 4;
+    var base = M.num(settings.shipSpeed) || 40;
+    var pos = POSEIDON[M.num(settings.poseidon)] || 0;
+    var speed = base * (1 + pos);
+    var buffer = M.num(settings.harborBuffer) * MIN;
+    var coords = targetCoords(world, h);
+    var from = coords ? nearestCity(world, coords) : null;
+    var travel = from ? travelMs(from.dist, speed) : null;
+    var returnAt = h.clearedAt + hours * HOUR;
+    var sendBy = travel !== null ? returnAt - travel - buffer : returnAt - buffer;
+    var state = 'ok';
+    if (now >= returnAt) state = 'back';
+    else if (now >= sendBy) state = 'late';
+    else if (sendBy - now <= SOON_MIN * MIN) state = 'soon';
+    return { coords: coords, from: from, travel: travel, returnAt: returnAt, sendBy: sendBy, state: state, speed: speed, base: base, poseidon: M.num(settings.poseidon) };
+  }
+
+  function list(world, settings, now) {
+    var hs = world.harbors || {};
+    return Object.keys(hs).map(function (k) {
+      return { h: hs[k], t: compute(world, hs[k], settings, now) };
+    }).sort(function (a, b) {
+      var ra = a.t.state === 'back' ? 1 : 0, rb = b.t.state === 'back' ? 1 : 0;
+      return ra - rb || (ra ? b.t.returnAt - a.t.returnAt : a.t.sendBy - b.t.sendBy);
+    });
+  }
+
+  /** Für den runden Button: 'late' oder 'soon', wenn ein Timer drängt. */
+  function urgency(world, settings, now) {
+    var out = null;
+    list(world, settings, now).forEach(function (e) {
+      if (e.t.state === 'late') out = 'late';
+      else if (e.t.state === 'soon' && !out) out = 'soon';
+    });
+    return out;
+  }
+
+  function clock(ts, now) {
+    var d = new Date(ts);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    var t = p(d.getHours()) + ':' + p(d.getMinutes());
+    var today = new Date(now);
+    if (d.toDateString() === today.toDateString()) return t;
+    var tomorrow = new Date(now + 24 * HOUR);
+    if (d.toDateString() === tomorrow.toDateString()) return 'morgen ' + t;
+    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '. ' + t;
+  }
+
+  function inText(ms) {
+    if (ms <= 0) return 'jetzt';
+    return 'in ' + M.formatHours(ms / HOUR);
+  }
+
+  function islandLink(world, h) {
+    var f = world.foreign && world.foreign[h.cityId];
+    var island = h.islandId || (f && f.islandId);
+    return island ? '?view=island&islandId=' + encodeURIComponent(island) + '&cityId=' + encodeURIComponent(h.cityId) :
+      '?view=island&cityId=' + encodeURIComponent(h.cityId);
+  }
+
+  var LABEL = { ok: '', soon: 'bald losschicken', late: 'jetzt losschicken!', back: 'Schiffe zurück' };
+
+  function card(world, e, now) {
+    var h = e.h, t = e.t;
+    var f = world.foreign && world.foreign[h.cityId];
+    var owner = f && f.owner ? f.owner : '';
+    var main;
+    if (t.state === 'back') {
+      main = '<div class="hb-main">Schiffe sind seit ' + esc(clock(t.returnAt, now)) + ' zurück</div>';
+    } else {
+      main = '<div class="hb-main">Losschicken bis <strong>' + esc(clock(t.sendBy, now)) + '</strong> ' +
+        '<span class="hb-in">(' + esc(inText(t.sendBy - now)) + ')</span></div>' +
+        '<div class="hb-line">Schiffe zurück um ' + esc(clock(t.returnAt, now)) + ' (' + esc(inText(t.returnAt - now)) + ')</div>';
+    }
+    var route = t.from ?
+      '<div class="hb-line">Von <b>' + esc(t.from.name) + '</b> ' + esc(t.from.coords) + ': ~' +
+        esc(M.formatHours(t.travel / HOUR)) + ' Fahrt (Tempo ' + t.base +
+        (t.poseidon ? ' + Poseidon St. ' + t.poseidon + ' = ' + Math.round(t.speed) : '') + ')</div>' :
+      '<div class="hb-line warn">Reisezeit unbekannt: Öffne einmal die Insel dieser Stadt.</div>';
+    var src = 'Geräumt ' + clock(h.clearedAt, now) +
+      (h.source === 'manual' ? ' (von Hand)' : (h.exactTime ? ' (Kampfbericht)' : ' (Bericht ohne Uhrzeit, Öffnungszeit)')) +
+      (h.won === null && h.source !== 'manual' ? ' · Ergebnis nicht erkannt' : '');
+    return '<section class="card hb hb-' + t.state + '">' +
+      '<div class="card-head">' +
+        '<a class="city-name" href="' + esc(islandLink(world, h)) + '" data-close>' + esc(h.name) + '</a>' +
+        '<span class="coords">' + esc(t.coords || '') + '</span>' +
+        (LABEL[t.state] ? '<span class="hb-badge">' + LABEL[t.state] + '</span>' : '') +
+        '<span class="age">' + esc(owner ? owner + ' · ' : '') + esc(src) + '</span>' +
+      '</div>' + main + route +
+      '<div class="btn-row">' +
+        '<button type="button" class="btn" data-action="harbor-now" data-id="' + esc(h.cityId) + '">Gerade geräumt</button>' +
+        '<button type="button" class="btn danger" data-action="harbor-del" data-id="' + esc(h.cityId) + '">Entfernen</button>' +
+      '</div></section>';
+  }
+
+  function manualCard(world) {
+    var isl = world.screens && world.screens.island;
+    var harbors = world.harbors || {};
+    var opts = isl ? isl.slots.filter(function (s) { return !s.own && !harbors[s.id]; }) : [];
+    if (!opts.length) return '';
+    return '<section class="card"><div class="card-title">Timer von Hand starten</div>' +
+      '<p class="hint small">Städte auf ' + esc(isl.name) + ' ' + esc(isl.coords) + ' (zuletzt gesehene Insel). Startet jetzt.</p>' +
+      '<div class="btn-row"><select data-harbor-pick>' + opts.map(function (s) {
+        return '<option value="' + esc(s.id) + '">' + esc(s.name) + (s.ownerName ? ' (' + esc(s.ownerName) + ')' : '') + '</option>';
+      }).join('') + '</select>' +
+      '<button type="button" class="btn" data-action="harbor-add">Starten</button></div></section>';
+  }
+
+  function settingsCard(settings) {
+    var opt = function (val, label, cur) {
+      return '<option value="' + val + '"' + (String(cur) === String(val) ? ' selected' : '') + '>' + label + '</option>';
+    };
+    return '<section class="card"><div class="card-title">Einstellungen für Häfen</div>' +
+      '<label class="setting"><span class="label">Tempo deines Schiffs' +
+        '<small>Steht im Spiel bei der Einheit (Dampframme: 40). Reisezeit = 20 Min pro Insel bei Tempo 60.</small></span>' +
+        '<select data-setting="shipSpeed">' + [20, 30, 40, 50, 60, 80].map(function (v) { return opt(v, v === 40 ? '40 (Dampframme)' : String(v), settings.shipSpeed); }).join('') + '</select></label>' +
+      '<label class="setting"><span class="label">Poseidons Brunnen' +
+        '<small>Wunder aktiv: +10 / 30 / 50 / 70 / 100 % Tempo (Stufe 1 bis 5). Wirkt 4 Std.</small></span>' +
+        '<select data-setting="poseidon">' + [0, 1, 2, 3, 4, 5].map(function (v) {
+          return opt(v, v ? 'Stufe ' + v + ' (+' + Math.round(POSEIDON[v] * 100) + ' %)' : 'aus', settings.poseidon);
+        }).join('') + '</select></label>' +
+      '<label class="setting"><span class="label">Schiffe kommen zurück nach</span>' +
+        '<select data-setting="harborHours">' + [1, 2, 3, 4, 5, 6, 8].map(function (v) { return opt(v, v + ' Std', settings.harborHours); }).join('') + '</select></label>' +
+      '<label class="setting"><span class="label">Puffer<small>So viel früher losschicken.</small></span>' +
+        '<select data-setting="harborBuffer">' + [0, 5, 10, 15, 30].map(function (v) { return opt(v, v + ' Min', settings.harborBuffer); }).join('') + '</select></label>' +
+      '</section>';
+  }
+
+  function render(world, settings, now) {
+    var items = list(world, settings, now);
+    // Erledigte Timer nach 12 Std ausblenden
+    var visible = items.filter(function (e) { return e.t.state !== 'back' || now - e.t.returnAt < 12 * HOUR; });
+    var head = visible.length ? visible.map(function (e) { return card(world, e, now); }).join('') :
+      '<p class="hint big">Noch keine geräumten Häfen. Öffne nach einem gewonnenen Kampf den Kampfbericht, ' +
+        'dann startet hier der Timer.</p>';
+    return head + manualCard(world) + settingsCard(settings) +
+      '<p class="footer-note">Nur Erinnerung: Das Schiff schickst du selbst los. Die Zeit stammt aus dem Kampfbericht, ' +
+        'die Reisezeit ist geschätzt (ohne Boni von Wundern oder Regierungsform).</p>';
+  }
+
+  /** Timer jetzt (neu) starten, z. B. nach einem Kampf ohne erkannten Bericht. */
+  function startNow(world, cityId, now) {
+    world.harbors = world.harbors || {};
+    var cur = world.harbors[cityId];
+    var f = world.foreign && world.foreign[cityId];
+    world.harbors[cityId] = {
+      cityId: cityId,
+      name: (cur && cur.name) || (f && f.name) || ('Stadt ' + cityId),
+      islandId: (cur && cur.islandId) || (f && f.islandId) || null,
+      coords: (cur && cur.coords) || (f && f.coords) || '',
+      clearedAt: now,
+      exactTime: false,
+      won: true,
+      reportId: null,
+      source: 'manual'
+    };
+  }
+
+  function remove(world, cityId) {
+    if (world.harbors) delete world.harbors[cityId];
+  }
+
+  return {
+    render: render,
+    urgency: urgency,
+    compute: compute,
+    distance: distance,
+    travelMs: travelMs,
+    nearestCity: nearestCity,
+    startNow: startNow,
+    remove: remove
+  };
+})();
+
 // ---- src/ui/panel.js ----
 /*
  * Mobile Oberfläche: schwebender Button + Vollbild-Panel mit Tabs, komplett im
@@ -1697,7 +2107,7 @@ IKM.ui = (function () {
     shadow.innerHTML = '<style>' + IKM.css + '</style>' +
       '<div class="layer">' +
         '<button class="gold-chip" type="button" data-action="gold" aria-label="Gold"></button>' +
-        '<button class="fab" type="button" aria-label="Ikariam Mobile öffnen">' + ICON + '<i class="alert-dot"></i></button>' +
+        '<button class="fab" type="button" aria-label="Ikariam Mobile öffnen">' + ICON + '<i class="alert-dot"></i><i class="harbor-dot">⚓</i></button>' +
         '<div class="panel" role="dialog" aria-label="Ikariam Mobile" lang="de">' +
           '<div class="topbar"><h1 data-action="gold">Übersicht</h1>' +
             '<button class="icon-btn" type="button" data-action="close" aria-label="Schließen">✕</button></div>' +
@@ -1708,6 +2118,7 @@ IKM.ui = (function () {
             '<button class="tab" role="tab" data-tab="island">Insel</button>' +
             '<button class="tab" role="tab" data-tab="resources">Lager</button>' +
             '<button class="tab" role="tab" data-tab="military">Militär</button>' +
+            '<button class="tab narrow" role="tab" data-tab="harbor" aria-label="Häfen">⚓</button>' +
             '<button class="tab narrow" role="tab" data-tab="settings" aria-label="Einstellungen">⚙</button>' +
           '</div>' +
           '<div class="content"></div>' +
@@ -1772,6 +2183,8 @@ IKM.ui = (function () {
         state.lastBg = bg;
         if (BG_TABS[bg]) state.tab = BG_TABS[bg];
       }
+      // Drängt ein Hafen-Timer, zuerst die Häfen zeigen.
+      if (IKM.harbor.urgency(IKM.capture.getWorld(), settings, Date.now())) state.tab = 'harbor';
       position();
       render();
       tickTimer = setInterval(render, 30000); // Hochrechnung aktuell halten
@@ -1799,6 +2212,7 @@ IKM.ui = (function () {
       if (!state.open) setOpen(true); else render();
       content.scrollTop = 0;
     }
+    else if (action === 'harbor-now' || action === 'harbor-del' || action === 'harbor-add') harborAction(action, t);
     else if (action === 'copy-debug') copyDebug();
     else if (action === 'share-debug') shareDebug();
     else if (action === 'reset') {
@@ -1811,12 +2225,24 @@ IKM.ui = (function () {
     }
   }
 
+  function harborAction(action, t) {
+    var world = IKM.capture.getWorld();
+    if (action === 'harbor-add') {
+      var pick = shadow.querySelector('[data-harbor-pick]');
+      if (!pick || !pick.value) return;
+      IKM.harbor.startNow(world, pick.value, Date.now());
+    } else if (action === 'harbor-now') IKM.harbor.startNow(world, t.getAttribute('data-id'), Date.now());
+    else IKM.harbor.remove(world, t.getAttribute('data-id'));
+    IKM.capture.save();
+  }
+
   function onChange(e) {
     var el = e.target;
     var key = el.getAttribute && el.getAttribute('data-setting');
     if (!key) return;
     var val = el.type === 'checkbox' ? el.checked : el.value;
     if (key === 'staleHours') val = parseInt(val, 10) || 6;
+    if (key === 'shipSpeed' || key === 'harborHours' || key === 'harborBuffer' || key === 'poseidon') val = parseInt(val, 10) || 0;
     settings[key] = val;
     IKM.storage.saveSettings(settings);
     applySettings();
@@ -1926,6 +2352,11 @@ IKM.ui = (function () {
     var world = IKM.capture.getWorld();
     var alert = world && world.alert && world.alert.active;
     fab.classList.toggle('has-alert', !!alert);
+    var urgent = world ? IKM.harbor.urgency(world, settings, Date.now()) : null;
+    fab.classList.toggle('harbor-soon', urgent === 'soon');
+    fab.classList.toggle('harbor-late', urgent === 'late');
+    var hTab = shadow.querySelector('[data-tab="harbor"]');
+    hTab.classList.toggle('urgent', !!urgent);
     banner.classList.toggle('show', !!alert);
     var now = Date.now();
     var g = IKM.gold.summary(world, now);
@@ -1942,6 +2373,7 @@ IKM.ui = (function () {
     else if (state.tab === 'island') content.innerHTML = IKM.island.render(world, settings, now, ctx);
     else if (state.tab === 'resources') content.innerHTML = IKM.gold.card(world, now) + IKM.resources.render(world, settings, now, ctx.currentCityId);
     else if (state.tab === 'military') content.innerHTML = IKM.military.render(world, settings, now);
+    else if (state.tab === 'harbor') content.innerHTML = IKM.harbor.render(world, settings, now);
     else content.innerHTML = renderSettings();
     content.scrollTop = scroll;
   }
@@ -1954,6 +2386,7 @@ IKM.ui = (function () {
     IKM.capture.onChange(render);
     IKM.capture.onChange(function () { IKM.viewport.scheduleStretch(); });
     render();
+    setInterval(function () { if (!state.open) render(); }, 60000); // Hafen-Hinweis am Button aktuell halten
   }
 
   return { start: start, esc: esc, render: render, open: function () { setOpen(true); } };
