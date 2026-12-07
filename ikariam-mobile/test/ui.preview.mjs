@@ -80,6 +80,8 @@ async function run(colorScheme) {
     assert.equal(await root.locator('[data-tab="city"]').getAttribute('aria-selected'), 'true');
     assert.equal(await root.locator('.b-tile:not(.free)').count(), 12);
     assert.equal(await root.locator('.b-tile.free').count(), 2);
+    assert.equal(await root.locator('.b-tile.is-busy').count(), 1, 'nur das Lagerhaus ist im Bau');
+    assert.match(await root.locator('.b-tile').filter({ hasText: 'Kaserne' }).innerText(), /bildet aus/);
     const wh = root.locator('.b-tile').filter({ hasText: 'Lagerhaus' });
     assert.match(await wh.innerText(), /Ausbau/);
     assert.match(await root.locator('.busy-line').innerText(), /Lagerhaus → Stufe 16/);
@@ -182,7 +184,11 @@ async function run(colorScheme) {
       assert.match(meta || '', /minimum-scale=0\.3/, 'Rauszoomen nicht begrenzt: ' + meta);
     });
     await root.locator('[data-action="close"]').click();
-    await p.waitForTimeout(300);
+    await p.waitForTimeout(1500);
+    await check('Fenster reicht mit „Seite anpassen“ bis zum Bildschirmende', async () => {
+      const r = await p.evaluate(() => ({ bottom: document.getElementById('templateView').getBoundingClientRect().bottom, h: window.innerHeight }));
+      assert.ok(r.bottom > r.h - 60 && r.bottom <= r.h - 30, 'Fensterunterkante ' + r.bottom + ' von ' + r.h);
+    });
     await shot('5-seite-angepasst');
     await check('Panel bleibt nach dem Anpassen lesbar groß', async () => {
       await root.locator('.fab').click();

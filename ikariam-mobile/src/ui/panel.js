@@ -88,6 +88,7 @@ IKM.ui = (function () {
     layer.classList.toggle('no-chip', !settings.goldChip);
     IKM.viewport.setFit(!!settings.fitViewport);
     IKM.viewport.setFill(!!settings.fillBlank);
+    IKM.viewport.setStretch(!!settings.stretchWindows);
     setTimeout(position, 350);
   }
 
@@ -216,6 +217,9 @@ IKM.ui = (function () {
         '<label class="setting"><span class="label">Seite an Bildschirmbreite anpassen' +
           '<small>Die ganze Spielseite passt ohne seitliches Scrollen auf den Bildschirm.</small></span>' +
           '<span class="switch"><input type="checkbox" data-setting="fitViewport"' + (settings.fitViewport ? ' checked' : '') + '><span></span></span></label>' +
+        '<label class="setting"><span class="label">Fenster bis unten verlängern' +
+          '<small>Nur mit „Seite anpassen“: Militär, Berichte usw. reichen bis zum Bildschirmende.</small></span>' +
+          '<span class="switch"><input type="checkbox" data-setting="stretchWindows"' + (settings.stretchWindows ? ' checked' : '') + '><span></span></span></label>' +
         '<label class="setting"><span class="label">Weißen Rand füllen' +
           '<small>Beim Rauszoomen ist unter dem Spiel dunkler Hintergrund statt Weiß.</small></span>' +
           '<span class="switch"><input type="checkbox" data-setting="fillBlank"' + (settings.fillBlank ? ' checked' : '') + '><span></span></span></label>' +
@@ -276,6 +280,7 @@ IKM.ui = (function () {
     position();
     applySettings();
     IKM.capture.onChange(render);
+    IKM.capture.onChange(function () { IKM.viewport.scheduleStretch(); });
     render();
   }
 

@@ -133,6 +133,7 @@ test('Gold: Bilanz pro Stunde aus Einnahmen, Unterhalt und Forschern', () => {
   assert.equal(g.amount, 1234567.4);
   assert.equal(g.net, 2000);
   assert.equal(C.normalizeGold({ currentResources: {} }), null);
+  assert.equal(C.normalizeGold({ gold: '64,860,123' }).amount, 64860123);
   const gold = { amount: 1000, net: -100, updatedAt: T0 };
   assert.equal(M.projectGold(gold, T0 + 2 * HOUR), 800);
   assert.equal(M.goldHoursLeft(gold, T0), 10);
@@ -152,6 +153,10 @@ test('Stadtansicht: Gebäude, Baustelle und freie Plätze', () => {
   assert.equal(wh.level, 15);
   assert.equal(wh.pos, 4);
   assert.equal(c.buildings.find((b) => b.type === 'townHall').canUpgrade, true);
+  const barracks = c.buildings.find((b) => b.type === 'barracks');
+  assert.equal(barracks.busy, false, 'isBusy (Ausbildung) ist kein Ausbau');
+  assert.equal(barracks.working, true);
+  assert.equal(c.buildings.filter((b) => b.busy).length, 1);
   assert.equal(c.buildings.find((b) => b.type === 'embassy').name, 'Botschaft & Rat');
   assert.equal(C.normalizeCityScreen({ id: 1 }), null);
 });

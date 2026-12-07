@@ -174,7 +174,8 @@ IKM.capture = (function () {
         free.push({ pos: i, ground: b.replace('buildingGround', '').trim() || 'land' });
         return;
       }
-      var busy = /constructionSite/.test(b) || !!p.isBusy;
+      // Nur die Baustelle zählt als Ausbau. isBusy heißt bei Kaserne/Werft „bildet gerade aus“.
+      var busy = /constructionSite/.test(b) || M.num(p.completed) > 0;
       var type = b.replace('constructionSite', '').trim().split(/\s+/)[0];
       buildings.push({
         pos: i,
@@ -182,6 +183,7 @@ IKM.capture = (function () {
         name: decode(p.name) || type,
         level: M.num(p.level),
         busy: busy,
+        working: !busy && !!p.isBusy,
         canUpgrade: p.canUpgrade === undefined ? null : !!p.canUpgrade,
         maxLevel: !!p.isMaxLevel,
         completed: M.num(p.completed) || null
@@ -372,8 +374,13 @@ IKM.capture = (function () {
   }
 
   function readDomGold() {
-    var n = domNumber('js_GlobalMenu_gold');
-    return n === null ? null : n;
+    // Nur ausgeschriebene Zahlen übernehmen (keine Kurzformen wie „64.8M“).
+    var el = document.getElementById('js_GlobalMenu_gold');
+    if (!el) return null;
+    var t = textOf(el);
+    if (!/^[\d.,\s\u00a0\u202f']+$/.test(t)) return null;
+    var n = parseInt(t.replace(/[^\d]/g, ''), 10);
+    return isFinite(n) ? n : null;
   }
 
   function currentViewId() {
@@ -447,8 +454,12 @@ IKM.capture = (function () {
   function applyGold(world, g, domAmount) {
     if (!g && (domAmount === null || domAmount === undefined)) return false;
     var cur = world.gold || {};
+    var hasDom = domAmount !== null && domAmount !== undefined;
+    var amount = g && g.amount !== null ? g.amount : null;
+    if (hasDom && (amount === null || (amount === 0 && domAmount > 0))) amount = domAmount;
+    if (amount === null || (amount === 0 && cur.amount > 0 && !hasDom)) amount = cur.amount; // verdächtige 0 nicht übernehmen
     var out = {
-      amount: g && g.amount !== null ? g.amount : (domAmount !== null && domAmount !== undefined ? domAmount : cur.amount),
+      amount: amount,
       income: g && g.hasRates ? g.income : cur.income,
       upkeep: g && g.hasRates ? g.upkeep : cur.upkeep,
       scientists: g && g.hasRates ? g.scientists : cur.scientists,
@@ -545,8 +556,8 @@ IKM.capture = (function () {
           changed = applyHeader(world, h, null) || changed;
         }
       }
-      var goldSrc = findWithKey(payload, 'income') || findWithKey(payload, 'gold');
-      if (goldSrc) changed = applyGold(world, normalizeGold(goldSrc), null) || changed;
+      var hd = findWithKey(payload, 'headerData');
+      if (hd && isObj(hd.headerData)) changed = applyGold(world, normalizeGold(hd.headerData), null) || changed;
       var cityScreen = findWhere(payload, isCityScreen);
       if (cityScreen) changed = applyScreen(world, 'city', normalizeCityScreen(cityScreen)) || changed;
       var islandScreen = findWhere(payload, isIslandScreen);
@@ -625,6 +636,22 @@ IKM.capture = (function () {
     if (debugLog.xhr.length > 5) debugLog.xhr.shift();
   }
 
+  /** Aufbau der offenen Spielfenster (Klassen, Höhen) für die Fehlersuche. */
+  function windowInfo() {
+    var out = [];
+    var wins = document.querySelectorAll('#templateView, .templateView');
+    for (var i = 0; i < wins.length && i < 3; i++) {
+      var walk = function (el, depth) {
+        if (depth > 3 || out.length > 40) return;
+        out.push({ tiefe: depth, tag: el.tagName, id: el.id, klasse: String(el.className).slice(0, 80),
+          hoehe: el.offsetHeight, stil: (el.getAttribute('style') || '').slice(0, 120) });
+        for (var c = 0; c < el.children.length && c < 8; c++) walk(el.children[c], depth + 1);
+      };
+      walk(wins[i], 0);
+    }
+    return { innerHeight: window.innerHeight, elemente: out };
+  }
+
   function debugExport() {
     return JSON.stringify({
       tool: 'Ikariam Mobile',
@@ -634,6 +661,7 @@ IKM.capture = (function () {
       background: backgroundId(),
       backgroundDaten: sanitize(screenData()),
       goldDom: readDomGold(),
+      fenster: windowInfo(),
       userAgent: navigator.userAgent,
       at: new Date().toISOString(),
       gespeichert: world,
