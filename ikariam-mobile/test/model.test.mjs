@@ -172,3 +172,45 @@ test('Inselansicht: Städte, Spieler, Status und freie Plätze', () => {
     [0, 'Athen', 'Felix', 'OLY', ''], [2, 'Theben', 'Kleon', '', 'inactive'], [3, 'Delos', 'Perikles', 'SPQR', 'vacation'],
   ]);
 });
+
+test('Hafen-Timer: Abstand, Reisezeit und nächste Stadt', () => {
+  const ctx2 = { IKM: { model: M, ui: { esc: (s) => String(s) } } };
+  vm.createContext(ctx2);
+  vm.runInContext(readFileSync(join(root, 'src/features/harbor.js'), 'utf8'), ctx2);
+  const H = ctx2.IKM.harbor;
+  assert.equal(H.distance('[50:50]', '[53:54]'), 5);
+  assert.equal(H.distance('[50:50]', '[50:50]'), 0.5, 'gleiche Insel');
+  assert.equal(H.distance('', '[1:1]'), null);
+  assert.equal(H.travelMs(1, 60), 20 * 60000, '20 Min pro Insel bei Tempo 60');
+  assert.equal(H.travelMs(5, 40), 150 * 60000);
+  const world = {
+    order: ['1', '2'],
+    cities: { 1: { name: 'Athen', coords: '[50:50]' }, 2: { name: 'Sparta', coords: '[60:60]' } },
+    harbors: { 99: { cityId: '99', name: 'Ziel', coords: '[58:60]', clearedAt: T0 } },
+  };
+  const n = H.nearestCity(world, '[58:60]');
+  assert.equal(n.name, 'Sparta');
+  assert.equal(n.dist, 2);
+  const settings = { shipSpeed: 40, harborHours: 4, harborBuffer: 5 };
+  const t = H.compute(world, world.harbors[99], settings, T0);
+  assert.equal(t.returnAt, T0 + 4 * HOUR);
+  assert.equal(t.travel, 60 * 60000, '2 Inseln bei Tempo 40 = 60 Min');
+  assert.equal(t.sendBy, T0 + 4 * HOUR - 65 * 60000);
+  assert.equal(t.state, 'ok');
+  assert.equal(H.compute(world, world.harbors[99], settings, t.sendBy - 10 * 60000).state, 'soon');
+  assert.equal(H.compute(world, world.harbors[99], settings, t.sendBy + 1).state, 'late');
+  assert.equal(H.compute(world, world.harbors[99], settings, T0 + 5 * HOUR).state, 'back');
+  assert.equal(H.urgency(world, settings, t.sendBy + 1), 'late');
+  // Koordinaten aus einer gesehenen Insel nachschlagen
+  const w2 = { ...world, harbors: { 7: { cityId: '7', name: 'X', clearedAt: T0 } }, foreign: { 7: { coords: '[50:51]' } } };
+  assert.equal(H.compute(w2, w2.harbors[7], settings, T0).from.name, 'Athen');
+});
+
+test('Kampfbericht: Uhrzeit wird gelesen', () => {
+  const t = C.parseGameTime('Kampf um Theben 07.12.2026 14:03:22');
+  const d = new Date(t);
+  assert.deepEqual([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()], [2026, 11, 7, 14, 3, 22]);
+  assert.equal(new Date(C.parseGameTime('07.12.26 9:05')).getHours(), 9);
+  assert.equal(new Date(C.parseGameTime('2026-12-07 14:03')).getDate(), 7);
+  assert.equal(C.parseGameTime('kein Datum'), null);
+});

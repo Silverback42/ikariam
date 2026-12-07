@@ -17,7 +17,10 @@ IKM.storage = (function () {
     staleHours: 6,
     theme: 'auto',      // auto | light | dark
     debug: false,
-    fabSide: 'right'    // right | left
+    fabSide: 'right',   // right | left
+    shipSpeed: 40,      // Tempo des Schiffs für den Hafen-Timer
+    harborHours: 4,     // Schiffe kommen nach so vielen Stunden zurück
+    harborBuffer: 5     // Minuten Puffer beim Losschicken
   };
 
   function worldKey(host) {

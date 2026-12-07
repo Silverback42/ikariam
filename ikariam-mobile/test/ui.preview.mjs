@@ -55,6 +55,21 @@ async function run(colorScheme) {
       const rows = Array.from({ length: n }, (_, i) => `<p>Truppenbewegung ${i + 1}</p>`).join('');
       return route.fulfill({ body: JSON.stringify([['changeView', ['realLong', rows, {}]]]), contentType: 'application/json' });
     }
+    if (url.searchParams.get('mock') === 'report') {
+      // Kampfbericht: vor 70 Min gewonnen, Ziel Megara [53:54] (5 Inseln von Athen)
+      const d = new Date(Date.now() - 70 * 60000);
+      const p2 = (n) => String(n).padStart(2, '0');
+      const when = `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+      const html = `<div id="militaryAdvisorReportView"><h3>Seeschlacht vor <a href="?view=island&islandId=321&cityId=5555">Megara</a> [53:54]</h3>
+        <p class="date">${when}</p><p>Angreifer: Felix aus <a href="?view=city&cityId=1001">Athen</a></p>
+        <p class="result">Du hast die Schlacht gewonnen!</p></div>`;
+      return route.fulfill({ body: JSON.stringify([['changeView', ['militaryAdvisorReportView', html, {}]]]), contentType: 'application/json' });
+    }
+    if (url.searchParams.get('mock') === 'defense') {
+      const html = `<div><h3>Kampf um <a href="?view=city&cityId=1002">Sparta</a></h3><p>07.12.2026 10:00:00</p>
+        <p>Angreifer aus <a href="?view=island&cityId=8888">Böse Stadt</a></p><p>gewonnen</p></div>`;
+      return route.fulfill({ body: JSON.stringify([['changeView', ['militaryAdvisorReportView', html, {}]]]), contentType: 'application/json' });
+    }
     if (url.searchParams.get('mock') === 'island') return route.fulfill({ body: islandResponse, contentType: 'application/json' });
     return route.fulfill({ body: page, contentType: 'text/html' });
   });
@@ -167,6 +182,25 @@ async function run(colorScheme) {
     assert.doesNotMatch(text, /Schwertkämpfer/, 'Einheiten mit 0 werden ausgeblendet');
   });
   await shot('3-militaer');
+
+  await check(`[${colorScheme}] Kampfbericht startet den Hafen-Timer mit Reisezeit von der nächsten Stadt`, async () => {
+    await root.locator('[data-action="close"]').click();
+    await p.evaluate(() => window.mockAjax('/index.php?mock=defense'));
+    await p.evaluate(() => window.mockAjax('/index.php?mock=report'));
+    await p.waitForTimeout(400);
+    assert.ok(await root.locator('.fab.harbor-soon').count() === 1, 'Hafen-Hinweis am Button fehlt');
+    await root.locator('.fab').click();
+    assert.equal(await root.locator('[data-tab="harbor"]').getAttribute('aria-selected'), 'true', 'öffnet nicht die Häfen');
+    const cards = root.locator('.card.hb');
+    assert.equal(await cards.count(), 1, 'Verteidigung darf keinen Timer starten');
+    const text = await cards.first().innerText();
+    assert.match(text, /Megara/);
+    assert.match(text, /bald losschicken/);
+    assert.match(text, /in 15 Min/);
+    assert.match(text, /Von Athen \[50:50\]: ~2 Std 30 Min Fahrt \(Tempo 40\)/);
+    assert.match(text, /Kampfbericht/);
+  });
+  await shot('9-haefen');
 
   await root.locator('[data-tab="settings"]').click();
   await check(`[${colorScheme}] Debug-Export ohne Sicherheitsschlüssel`, async () => {

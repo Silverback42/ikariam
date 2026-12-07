@@ -14,6 +14,12 @@ Eigene, fürs Handy gebaute Erweiterung für Ikariam. Sie zeigt auf einen Blick:
 - **Ressourcen**: alle Städte als Karten mit Lagerbestand (hochgerechnet bis jetzt), Füllstandsbalken
   (rot ab 90 %), Produktion pro Stunde, „voll in …“ und „Wein reicht noch …“, plus Summe über alle Städte.
 - **Militär**: Truppen und Schiffe pro Stadt und gesamt, roter Hinweis bei gemeldetem Angriff.
+- **Hafen-Timer (⚓)**: Öffnest du nach einem gewonnenen Kampf den Kampfbericht, merkt sich das Skript
+  Zielstadt und Uhrzeit. Es zeigt, wann die verbliebenen Schiffe (z. B. Tender) zurück sind (Standard 4 Std)
+  und wann du spätestens ein Schiff von deiner nächstgelegenen Stadt losschicken musst
+  (Reisezeit = 20 Min pro Insel bei Tempo 60, Tempo und Puffer einstellbar). Drängt ein Timer, bekommt
+  der runde Button ein ⚓ (orange: in 30 Min, rot: jetzt). Timer lassen sich auch von Hand starten.
+  Das Schiff schickst du selbst los.
 - **Seite an Bildschirmbreite anpassen**: Schalter in den Einstellungen gegen das ständige Zoomen.
 
 > **Nur lesen und anzeigen.** Das Skript liest ausschließlich Daten, die Ikariam ohnehin an deinen
@@ -77,6 +83,7 @@ npm run preview   # Mock-Seite im Pixel-7-Profil, Prüfungen + Screenshots nach 
 
 | Datei | Aufgabe |
 |---|---|
+| `src/features/harbor.js` | Hafen-Timer: Reisezeit, nächste Stadt, Anzeige. Kampfberichte liest `capture.js`. |
 | `src/core/capture.js` | Liest `ikariam.model`, Kopfzeile und mitgelesene AJAX-Antworten. **Alle Feldnamen stehen hier.** |
 | `src/core/storage.js` | `localStorage`, getrennt pro Welt (Hostname) |
 | `src/core/model.js` | Reine Rechenfunktionen: Hochrechnung, „voll in“, „Wein reicht“, Formatierung |
