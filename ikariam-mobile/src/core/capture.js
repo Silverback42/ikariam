@@ -17,7 +17,7 @@ IKM.capture = (function () {
   var SENSITIVE = /actionrequest|token|session|password|passwort|email|mail|login|cookie/i;
 
   var listeners = [];
-  var debugLog = { xhr: [], model: null, dom: null, military: null, report: null, errors: [] };
+  var debugLog = { xhr: [], model: null, dom: null, military: null, report: null, general: null, errors: [] };
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -412,6 +412,135 @@ IKM.capture = (function () {
     return one ? [one] : [];
   }
 
+  /* ------------------------------------------------------- Generalsansicht */
+
+  // Botschaft -> Generalsansicht. Aufbau (table.embassyTable, Spalten Zeit | Auftrag |
+  // Einheiten | von | nach, Zeit als Countdown-Skript mit enddate) stammt aus einem
+  // öffentlichen Parser, ist aber nicht an Felix' Server bestätigt.
+  var GENERAL_VIEWS = { embassyGeneralAttacksToAlly: 'incoming', embassyGeneralAttacksFromAlly: 'outgoing' };
+  var COORD_RE = /\[\s*(\d{1,3})\s*:\s*(\d{1,3})\s*\]/;
+
+  function coordsIn(text) {
+    var m = COORD_RE.exec(String(text || ''));
+    return m ? '[' + m[1] + ':' + m[2] + ']' : '';
+  }
+
+  /** "1T 2h 5m 3s", "2 Std. 5 Min.", "12m 4s" -> ms, sonst null. */
+  function parseDuration(text) {
+    var t = String(text || '').toLowerCase();
+    var re = /(\d+)\s*(t|d|tag|tage|day|days|h|std|stunde|stunden|hour|hours|m|min|minute|minuten|s|sek|sec|sekunde|sekunden)\b\.?/g;
+    var ms = 0, hit = false, m;
+    var UNIT = { t: 86400, d: 86400, tag: 86400, tage: 86400, day: 86400, days: 86400,
+      h: 3600, std: 3600, stunde: 3600, stunden: 3600, hour: 3600, hours: 3600,
+      m: 60, min: 60, minute: 60, minuten: 60, s: 1, sek: 1, sec: 1, sekunde: 1, sekunden: 1 };
+    while ((m = re.exec(t))) { ms += +m[1] * UNIT[m[2]] * 1000; hit = true; }
+    return hit ? ms : null;
+  }
+
+  /** Ankunft aus der Zeitspalte: Countdown-Skript (enddate/currentdate in Sekunden) oder Text. */
+  function arrivalOf(cell, now) {
+    var scripts = cell.querySelectorAll ? cell.querySelectorAll('script') : [];
+    for (var i = 0; i < scripts.length; i++) {
+      var src = scripts[i].textContent || '';
+      var e = /enddate['"]?\s*[:=]\s*(\d{9,13})/i.exec(src);
+      if (!e) continue;
+      var end = +e[1]; if (end < 1e12) end *= 1000;
+      var c = /currentdate['"]?\s*[:=]\s*(\d{9,13})/i.exec(src);
+      if (c) { var cur = +c[1]; if (cur < 1e12) cur *= 1000; return now + (end - cur); }
+      return end;
+    }
+    var text = textOf(cell);
+    var d = parseDuration(text);
+    if (d !== null) return now + d;
+    var abs = parseGameTime(text);
+    return abs;
+  }
+
+  /** Spieler und Stadt aus einer Zelle („Spieler (Stadt)“, beides verlinkt). */
+  function sideOf(cell) {
+    var links = cell.querySelectorAll('a');
+    var city = null, player = null;
+    for (var i = 0; i < links.length; i++) {
+      var href = links[i].getAttribute('href') || '';
+      var cid = paramOf(href, 'cityId') || paramOf(href, 'cityid');
+      if (cid) city = { el: links[i], id: cid, href: href };
+      else if (!player) player = links[i];
+    }
+    if (!player && links.length > 1 && city && links[0] !== city.el) player = links[0];
+    var text = textOf(cell);
+    var cityName = city ? textOf(city.el) : '';
+    var playerName = player ? textOf(player) : text.replace(cityName, '').replace(/[()[\]\d:]/g, '').trim();
+    var coords = coordsIn(city ? textOf(city.el) + ' ' + (city.el.getAttribute('title') || '') : '') || coordsIn(text);
+    return {
+      player: playerName,
+      city: cityName.replace(COORD_RE, '').replace(/[()]/g, '').trim(),
+      cityId: city ? city.id : null,
+      islandId: city ? paramOf(city.href, 'islandId') : null,
+      coords: coords
+    };
+  }
+
+  /** Liest die Tabelle der Generalsansicht. Zeilen ohne 5 Spalten (Kopf, „keine Angriffe“) fallen weg. */
+  function parseGeneral(root, now) {
+    if (!root || !root.querySelectorAll) return null;
+    now = now || Date.now();
+    var table = root.querySelector('table.embassyTable') || root.querySelector('#mainview table') || root.querySelector('table');
+    if (!table) return null;
+    var rows = table.querySelectorAll('tr');
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var cells = rows[i].querySelectorAll('td');
+      if (cells.length < 5) continue;
+      var from = sideOf(cells[3]), to = sideOf(cells[4]);
+      if (!from.cityId && !to.cityId) continue;
+      out.push({
+        arrival: arrivalOf(cells[0], now),
+        mission: textOf(cells[1]),
+        units: M.num(textOf(cells[2]).replace(/[.,\s]/g, '')),
+        from: from,
+        to: to
+      });
+    }
+    return out;
+  }
+
+  /** Merkt sich Koordinaten aus Stadt-Links mit „[x:y]“ im Text oder Tooltip (z. B. Mitgliederliste). */
+  function harvestCoords(world, root) {
+    if (!root || !root.querySelectorAll) return 0;
+    var links = root.querySelectorAll('a[href*="cityId="]');
+    var n = 0;
+    world.coords = world.coords || {};
+    for (var i = 0; i < links.length; i++) {
+      var cid = paramOf(links[i].getAttribute('href'), 'cityId');
+      var c = coordsIn(textOf(links[i]) + ' ' + (links[i].getAttribute('title') || ''));
+      if (cid && c && world.coords[cid] !== c) { world.coords[cid] = c; n++; }
+    }
+    return n;
+  }
+
+  /** Link zum erneuten Öffnen der Ansicht (ohne Sicherheitsschlüssel und ajax). */
+  function cleanViewLink(url, view) {
+    var s = String(url || '');
+    if (s.indexOf('view=' + view) === -1) return '';
+    var q = s.slice(s.indexOf('?') + 1).split('&').filter(function (kv) {
+      return kv && !/^(actionRequest|ajax|backgroundView|templateView|currentCityId)=/i.test(kv);
+    });
+    return '?' + q.join('&');
+  }
+
+  function applyGeneral(world, kind, rows, link) {
+    if (!rows) return false;
+    world.general = world.general || {};
+    world.general[kind] = { rows: rows.slice(0, 300), updatedAt: Date.now(), link: link || (world.general[kind] && world.general[kind].link) || '' };
+    world.coords = world.coords || {};
+    rows.forEach(function (r) {
+      [r.from, r.to].forEach(function (s) { if (s.cityId && s.coords) world.coords[s.cityId] = s.coords; });
+    });
+    var ids = Object.keys(world.coords);
+    if (ids.length > 3000) ids.slice(0, ids.length - 3000).forEach(function (id) { delete world.coords[id]; });
+    return true;
+  }
+
   /* ------------------------------------------------------- Seite auslesen */
 
   function gameModel() {
@@ -606,9 +735,9 @@ IKM.capture = (function () {
       world.foreign[s.id] = { name: s.name, owner: s.ownerName, islandId: data.id, coords: data.coords, at: Date.now() };
     });
     var ids = Object.keys(world.foreign);
-    if (ids.length > 400) {
+    if (ids.length > 1500) {
       ids.sort(function (a, b) { return world.foreign[a].at - world.foreign[b].at; });
-      ids.slice(0, ids.length - 400).forEach(function (id) { delete world.foreign[id]; });
+      ids.slice(0, ids.length - 1500).forEach(function (id) { delete world.foreign[id]; });
     }
   }
 
@@ -682,6 +811,11 @@ IKM.capture = (function () {
         applyMilitary(world, selectedCityId(), parseMilitary(root), root.innerHTML);
       }
       var vid = currentViewId();
+      if (vid && GENERAL_VIEWS[vid] && document.getElementById(vid)) {
+        var gv = document.getElementById(vid);
+        applyGeneral(world, GENERAL_VIEWS[vid], parseGeneral(gv), cleanViewLink(location.href, vid));
+        harvestCoords(world, gv);
+      }
       if (vid && REPORT_VIEW.test(vid) && document.getElementById(vid)) {
         var rv = document.getElementById(vid);
         parseCombatReports(rv, ownIds(world), reportIdFrom(location.search)).forEach(function (r) {
@@ -721,6 +855,15 @@ IKM.capture = (function () {
           if (!Array.isArray(entry) || entry[0] !== 'changeView' || !Array.isArray(entry[1])) return;
           var view = String(entry[1][0] || '');
           if (typeof entry[1][1] !== 'string') return;
+          if (GENERAL_VIEWS[view]) {
+            var gdoc = new DOMParser().parseFromString(entry[1][1], 'text/html');
+            var grows = parseGeneral(gdoc);
+            debugLog.general = { view: view, rows: grows ? grows.length : null, html: entry[1][1].slice(0, 12000) };
+            changed = applyGeneral(world, GENERAL_VIEWS[view], grows, cleanViewLink(url, view)) || changed;
+            harvestCoords(world, gdoc);
+          } else if (/ally|member|embassy|diplomacy|highscore/i.test(view)) {
+            changed = harvestCoords(world, new DOMParser().parseFromString(entry[1][1], 'text/html')) > 0 || changed;
+          }
           if (view === 'cityMilitary') {
             var doc = new DOMParser().parseFromString(entry[1][1], 'text/html');
             changed = applyMilitary(world, selectedCityId(), parseMilitary(doc), entry[1][1]) || changed;
@@ -860,6 +1003,10 @@ IKM.capture = (function () {
     parseCombatReport: parseCombatReport,
     parseCombatReports: parseCombatReports,
     parseGameTime: parseGameTime,
-    applyCombatReport: applyCombatReport
+    applyCombatReport: applyCombatReport,
+    parseDuration: parseDuration,
+    parseGeneral: parseGeneral,
+    cleanViewLink: cleanViewLink,
+    applyGeneral: applyGeneral
   };
 })();
