@@ -11,7 +11,7 @@ IKM.general = (function () {
   var M = IKM.model;
   var esc = function (s) { return IKM.ui.esc(s); };
   var HOUR = 3600 * 1000;
-  var ui = { dir: 'all', focus: null };
+  var ui = { dir: 'all', focus: null, support: false };
   var DIR_LABEL = { incoming: 'Angriffe auf uns', outgoing: 'Unsere Angriffe' };
 
   function xy(c) {
@@ -43,8 +43,14 @@ IKM.general = (function () {
     return out;
   }
 
+  /** Stationieren, Reorganisieren, Transporte: keine Angriffe (bei „Von uns“ standardmäßig ausgeblendet). */
+  function isSupport(mission) {
+    return /station|reorgan|transport|stationier|verleg|verteidig|defend|garnison/i.test(mission || '');
+  }
+
   function filtered(evts, dir, focus) {
     return evts.filter(function (e) {
+      if (!ui.support && e.dir === 'outgoing' && isSupport(e.r.mission)) return false;
       if (dir !== 'all' && e.dir !== dir) return false;
       if (focus && !(e.to && e.to.key === focus) && !(e.from && e.from.key === focus)) return false;
       return true;
@@ -240,6 +246,8 @@ IKM.general = (function () {
       return '<p class="hint big">Öffne im Spiel die <b>Botschaft → Generalsansicht</b>: „Angriffe auf Allianzmitglieder“ ' +
         'und „Militäraktionen“. Danach siehst du hier alle Angriffe auf einer Karte.</p>' + sourceCard(world, now);
     }
+    var support = all.filter(function (e) { return e.dir === 'outgoing' && isSupport(e.r.mission); }).length;
+    if (!ui.support) all = all.filter(function (e) { return !(e.dir === 'outgoing' && isSupport(e.r.mission)); });
     var inc = all.filter(function (e) { return e.dir === 'incoming'; }).length;
     var out = all.length - inc;
     var byDir = filtered(all, ui.dir, null);
@@ -247,8 +255,11 @@ IKM.general = (function () {
     var shown = filtered(all, ui.dir, ui.focus);
     var model = mapModel(world, byDir);
     var unknown = shown.filter(function (e) { return !e.to; }).length;
+    var onMap = shown.length - unknown;
     var html = '<div class="g-chips">' + chip('all', 'Alle', all.length) + chip('incoming', '⚠ Auf uns', inc, 'incoming') +
-      chip('outgoing', '⚔ Von uns', out, 'outgoing') + '</div>';
+      chip('outgoing', '⚔ Von uns', out, 'outgoing') + '</div>' +
+      (support ? '<label class="g-toggle"><input type="checkbox" data-action="gen-support"' + (ui.support ? ' checked' : '') + '> ' +
+        'Stationierungen und Reorganisieren zeigen (' + support + ')</label>' : '');
     html += '<section class="card g-map-card">' + (model ? svgMap(model) : '<p class="hint">Keine Koordinaten bekannt.</p>') +
       '<div class="g-legend"><span><i class="lg incoming"></i>wird angegriffen</span><span><i class="lg outgoing"></i>greifen wir an</span>' +
         '<span><i class="lg own"></i>deine Städte</span></div>' +
@@ -263,7 +274,8 @@ IKM.general = (function () {
       html += '<div class="g-section ' + dir + '">' + DIR_LABEL[dir] + ' (' + list.reduce(function (s, x) { return s + x.items.length; }, 0) + ')</div>' +
         list.map(function (x) { return groupCard(x, now); }).join('');
     });
-    if (unknown) html += '<p class="hint small warn">' + unknown + ' Ziel(e) ohne Koordinaten. Tippe die Stadt an und öffne ihre Insel.</p>';
+    if (unknown) html += '<p class="hint small warn">' + onMap + ' von ' + shown.length + ' Bewegungen auf der Karte. ' +
+      'Bei „[?]“ fehlen die Koordinaten: Stadt antippen und ihre Insel öffnen, danach steht sie auf der Karte.</p>';
     return html + sourceCard(world, now);
   }
 
@@ -278,7 +290,8 @@ IKM.general = (function () {
   }
 
   function action(name, el) {
-    if (name === 'gen-dir') { ui.dir = el.getAttribute('data-dir') || 'all'; ui.focus = null; }
+    if (name === 'gen-support') ui.support = !ui.support;
+    else if (name === 'gen-dir') { ui.dir = el.getAttribute('data-dir') || 'all'; ui.focus = null; }
     else if (name === 'gen-focus') {
       var k = el.getAttribute('data-key') || null;
       ui.focus = ui.focus === k ? null : k;
@@ -299,6 +312,7 @@ IKM.general = (function () {
     activeIncoming: activeIncoming,
     // für Tests
     events: events,
+    isSupport: isSupport,
     groups: groups,
     mapModel: mapModel,
     countdown: countdown,

@@ -515,6 +515,14 @@ IKM.capture = (function () {
     for (var i = 0; i < links.length; i++) {
       var cid = paramOf(links[i].getAttribute('href'), 'cityId');
       var c = coordsIn(textOf(links[i]) + ' ' + (links[i].getAttribute('title') || ''));
+      if (!c && links[i].closest) {
+        // Koordinaten in einer eigenen Spalte derselben Zeile, aber nur bei genau einer Stadt pro Zeile
+        var row = links[i].closest('tr, li');
+        if (row && row.querySelectorAll('a[href*="cityId="]').length === 1) {
+          var all = textOf(row).match(/\[\s*\d{1,3}\s*:\s*\d{1,3}\s*\]/g);
+          if (all && all.length === 1) c = coordsIn(all[0]);
+        }
+      }
       if (cid && c && world.coords[cid] !== c) { world.coords[cid] = c; n++; }
     }
     return n;
@@ -867,7 +875,8 @@ IKM.capture = (function () {
               html: gh.match(/[\s\S]{1,3500}/g) };
             changed = applyGeneral(world, GENERAL_VIEWS[view], grows, cleanViewLink(url, view)) || changed;
             harvestCoords(world, gdoc);
-          } else if (/ally|member|embassy|diplomacy|highscore/i.test(view)) {
+          } else if (/\[\s*\d{1,3}\s*:\s*\d{1,3}\s*\]/.test(entry[1][1])) {
+            // Jede Ansicht mit „[x:y]“ an Stadt-Links (Mitgliederliste, Spielerprofil, …) liefert Koordinaten.
             changed = harvestCoords(world, new DOMParser().parseFromString(entry[1][1], 'text/html')) > 0 || changed;
           }
           if (view === 'cityMilitary') {
