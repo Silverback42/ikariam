@@ -17,7 +17,7 @@ IKM.capture = (function () {
   var SENSITIVE = /actionrequest|token|session|password|passwort|email|mail|login|cookie/i;
 
   var listeners = [];
-  var debugLog = { xhr: [], model: null, dom: null, military: null, report: null, general: null, errors: [] };
+  var debugLog = { xhr: [], model: null, dom: null, military: null, report: null, general: null, links: null, errors: [] };
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -528,6 +528,25 @@ IKM.capture = (function () {
     return n;
   }
 
+  /**
+   * Für die Fehlersuche: Ausschnitte rund um Stadt-/Insel-Links und Zahlenpaare „x:y“ der
+   * zuletzt geöffneten Ansicht (z. B. Mitgliederliste mit Städte-Popup), ohne Sicherheitsschlüssel.
+   */
+  function linkSnippets(view, html) {
+    var out = { view: view, laenge: html.length, stellen: [] };
+    var seen = 0;
+    [/cityId=\d+/g, /islandId=\d+/g, /\d{1,3}\s*:\s*\d{1,3}/g, /coord/gi].forEach(function (re) {
+      var m, n = 0;
+      while ((m = re.exec(html)) && n < 4 && seen < 12) {
+        var from = Math.max(0, m.index - 500);
+        if (out.stellen.some(function (st) { return Math.abs(st.at - from) < 600; })) continue;
+        out.stellen.push({ at: from, text: html.slice(from, m.index + 400).replace(/actionRequest=[0-9a-f]+/gi, 'actionRequest=[entfernt]') });
+        n++; seen++;
+      }
+    });
+    return out;
+  }
+
   /** Link zum erneuten Öffnen der Ansicht (ohne Sicherheitsschlüssel und ajax). */
   function cleanViewLink(url, view) {
     var s = String(url || '');
@@ -879,6 +898,7 @@ IKM.capture = (function () {
             // Jede Ansicht mit „[x:y]“ an Stadt-Links (Mitgliederliste, Spielerprofil, …) liefert Koordinaten.
             changed = harvestCoords(world, new DOMParser().parseFromString(entry[1][1], 'text/html')) > 0 || changed;
           }
+          if (view !== 'cityMilitary' && /cityId=|islandId=/.test(entry[1][1])) debugLog.links = linkSnippets(view, entry[1][1]);
           if (view === 'cityMilitary') {
             var doc = new DOMParser().parseFromString(entry[1][1], 'text/html');
             changed = applyMilitary(world, selectedCityId(), parseMilitary(doc), entry[1][1]) || changed;
@@ -1022,6 +1042,7 @@ IKM.capture = (function () {
     parseDuration: parseDuration,
     parseGeneral: parseGeneral,
     cleanViewLink: cleanViewLink,
-    applyGeneral: applyGeneral
+    applyGeneral: applyGeneral,
+    linkSnippets: linkSnippets
   };
 })();
