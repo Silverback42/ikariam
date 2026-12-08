@@ -1,6 +1,12 @@
 <div id="embassyGeneralAttacksToAlly">
   <div id="mainview">
     <!-- Nachgestellt nach öffentlichem Parser (KhufraBot): table.embassyTable, Zeit | Auftrag | Einheiten | von | nach. Mit echtem Debug-Export abgleichen. -->
+    <!-- Filter wie im echten Spiel (s72-en, Debug-Export 0.4.1): steht vor der Angriffstabelle -->
+    <form method="POST"><table class="search table01 margin10center" style="width:auto"><tbody><tr>
+      <td class="checkbox_column"><input type="radio" name="filter" value="0" checked="checked"></td><td class="text">All</td>
+      <td class="checkbox_column"><input type="radio" name="filter" value="222"></td><td class="text">Land Units</td>
+      <td class="checkbox_column"><input type="radio" name="filter" value="111"></td><td class="text">Ships</td>
+    </tr></tbody></table></form>
     <table class="table01 embassyTable">
       <tr><th>Ankunft</th><th>Auftrag</th><th>Einheiten</th><th>Angreifer</th><th>Ziel</th></tr>
       <tr>

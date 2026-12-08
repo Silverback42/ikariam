@@ -484,9 +484,11 @@ IKM.capture = (function () {
   function parseGeneral(root, now) {
     if (!root || !root.querySelectorAll) return null;
     now = now || Date.now();
-    var table = root.querySelector('table.embassyTable') || root.querySelector('#mainview table') || root.querySelector('table');
-    if (!table) return null;
-    var rows = table.querySelectorAll('tr');
+    // Vor der Tabelle steht ein Filter (table.search: Alle / Landeinheiten / Schiffe), deshalb
+    // alle Zeilen aller Tabellen prüfen; Filterzeilen haben keine Stadt-Links und fallen weg.
+    var scope = root.querySelector('table.embassyTable') ? root.querySelectorAll('table.embassyTable tr') : root.querySelectorAll('tr');
+    if (!scope.length && !root.querySelector('table')) return null;
+    var rows = scope;
     var out = [];
     for (var i = 0; i < rows.length; i++) {
       var cells = rows[i].querySelectorAll('td');
@@ -858,7 +860,11 @@ IKM.capture = (function () {
           if (GENERAL_VIEWS[view]) {
             var gdoc = new DOMParser().parseFromString(entry[1][1], 'text/html');
             var grows = parseGeneral(gdoc);
-            debugLog.general = { view: view, rows: grows ? grows.length : null, html: entry[1][1].slice(0, 12000) };
+            var gh = entry[1][1], gi = gh.indexOf('id="mainview"');
+            gh = gh.slice(gi > 0 ? gi : 0, (gi > 0 ? gi : 0) + 16000);
+            // in 3500er-Stücken, damit der Debug-Export (kürzt lange Texte) alles behält
+            debugLog.general = { view: view, rows: grows ? grows.length : null, erkannt: grows ? grows.slice(0, 3) : null,
+              html: gh.match(/[\s\S]{1,3500}/g) };
             changed = applyGeneral(world, GENERAL_VIEWS[view], grows, cleanViewLink(url, view)) || changed;
             harvestCoords(world, gdoc);
           } else if (/ally|member|embassy|diplomacy|highscore/i.test(view)) {
