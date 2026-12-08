@@ -258,6 +258,12 @@ async function run(colorScheme) {
     assert.match(await root.locator('.g-card').innerText(), /Olymp[\s\S]*Hektor[\s\S]*Felix/);
     await root.locator('[data-action="gen-dir"][data-dir="incoming"]').click();
     assert.equal(await root.locator('.g-card.outgoing').count(), 0);
+    await root.locator('[data-action="gen-dir"][data-dir="outgoing"]').click();
+    assert.doesNotMatch(await root.locator('.content').innerText(), /Station fleets/, 'Stationierungen standardmäßig aus');
+    await root.locator('input[data-action="gen-support"]').click();
+    assert.match(await root.locator('.content').innerText(), /Station fleets/);
+    assert.match(await root.locator('.g-chip').nth(2).innerText(), /Von uns\s*4/);
+    await root.locator('input[data-action="gen-support"]').click();
     await root.locator('[data-action="gen-dir"][data-dir="all"]').click();
   });
 

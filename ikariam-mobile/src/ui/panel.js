@@ -138,7 +138,7 @@ IKM.ui = (function () {
       if (!state.open) setOpen(true); else render();
       content.scrollTop = 0;
     }
-    else if (action === 'gen-dir' || action === 'gen-focus') { IKM.general.action(action, t); render(); }
+    else if (action === 'gen-dir' || action === 'gen-focus' || action === 'gen-support') { IKM.general.action(action, t); render(); }
     else if (action === 'harbor-now' || action === 'harbor-del' || action === 'harbor-add') harborAction(action, t);
     else if (action === 'copy-debug') copyDebug();
     else if (action === 'share-debug') shareDebug();

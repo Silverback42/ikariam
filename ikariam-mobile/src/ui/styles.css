@@ -325,3 +325,5 @@ textarea.debug.show { display: block; }
 .g-src-line small { color: var(--muted); font-size: 13px; }
 .hint.warn { color: var(--high); }
 .g-row:first-child { border-top: 0; }
+.g-toggle { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: var(--muted); padding: 0 4px 6px; }
+.g-toggle input { width: 20px; height: 20px; }
