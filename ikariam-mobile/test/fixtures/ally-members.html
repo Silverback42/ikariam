@@ -1,6 +1,20 @@
-<div id="allyMemberList">
+<div id="embassy">
+  <!-- Aufbau wie im echten Spiel (s72-en, Export 0.5.3): Städte stehen versteckt im Lupen-Popup, Links mit selectCity= -->
   <table class="table01">
-    <tr><td><a href="?view=avatarProfile&playerId=300">Hektor</a></td><td><a href="?view=island&cityId=3001" title="Troja [54:47]">Troja [54:47]</a></td></tr>
-    <tr><td><a href="?view=avatarProfile&playerId=301">Nestor</a></td><td><a href="?view=island&cityId=3002">Pylos [45:55]</a></td></tr>
+    <tr>
+      <td><a href="?view=avatarProfile&avatarId=300"><span class="avatarName">Hektor</span></a></td>
+      <td class="cityInfo" onclick="exec('toggleExclusiveInfo', 'js_embassyMemberCityTooltip1')">
+        <div class="magnify_icon">2</div>
+        <div id="js_embassyMemberCityTooltip1" class="infoTip invisible">
+          <ul><li><a href="?view=island&islandId=600&selectCity=3001" class="city">Troja [54:47]</a></li><li><a href="?view=island&islandId=601&selectCity=3005" class="city">Ilion [55:46]</a></li></ul>
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="?view=avatarProfile&avatarId=301"><span class="avatarName">Nestor</span></a></td>
+      <td class="cityInfo"><div class="magnify_icon">1</div>
+        <div id="js_embassyMemberCityTooltip2" class="infoTip invisible"><ul><li><a href="?view=island&islandId=602&selectCity=3002" class="city">Pylos [45:55]</a></li></ul></div>
+      </td>
+    </tr>
   </table>
 </div>
