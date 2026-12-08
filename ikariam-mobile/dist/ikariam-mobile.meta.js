@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Ikariam Mobile
 // @namespace   https://github.com/Silverback42/ikariam
-// @version     0.5.2
+// @version     0.5.3
 // @description Handy-Oberfläche für Ikariam: Stadt, Insel, Gold, Ressourcen und Militär. Nur Anzeige, keine automatischen Aktionen.
 // @match       https://*.ikariam.gameforge.com/*
 // @exclude     https://lobby.ikariam.gameforge.com/*
