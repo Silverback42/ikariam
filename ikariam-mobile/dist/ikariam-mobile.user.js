@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Ikariam Mobile
 // @namespace   https://github.com/Silverback42/ikariam
-// @version     0.4.1
+// @version     0.5.1
 // @description Handy-Oberfläche für Ikariam: Stadt, Insel, Gold, Ressourcen und Militär. Nur Anzeige, keine automatischen Aktionen.
 // @match       https://*.ikariam.gameforge.com/*
 // @exclude     https://lobby.ikariam.gameforge.com/*
@@ -16,8 +16,8 @@
 (function () {
 'use strict';
 var IKM = {};
-IKM.VERSION = "0.4.1";
-IKM.css = ":host { all: initial; }\n* { box-sizing: border-box; }\n\n.layer {\n  --bg: #f6f3ec; --card: #ffffff; --text: #1f1b16; --muted: #6b6257; --line: #e4ddd0;\n  --accent: #8a5a1f; --accent-text: #ffffff; --bar: #ece6da;\n  --ok: #4f8a3a; --high: #d08a1c; --full: #c7362b; --pos: #2f7a2b; --neg: #b3261e;\n  --wood: #8b5a2b; --wine: #8e2c5a; --marble: #9aa3ad; --crystal: #3a8fb7; --sulfur: #c9a227;\n  position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none;\n  font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 16px; line-height: 1.4; color: var(--text);\n  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;\n}\n@media (prefers-color-scheme: dark) {\n  .layer:not([data-theme=\"light\"]) {\n    --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n    --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n    --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n  }\n}\n.layer[data-theme=\"dark\"] {\n  --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n  --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n  --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n}\n\nbutton, select, input { font: inherit; color: inherit; }\na { color: inherit; text-decoration: none; }\n\n/* ---------- schwebender Button ---------- */\n.fab {\n  position: absolute; bottom: 20px; right: 16px; width: 60px; height: 60px; border-radius: 50%;\n  border: 0; background: var(--accent); color: var(--accent-text); pointer-events: auto;\n  box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center;\n  font-size: 26px; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.fab.left { right: auto; left: 16px; }\n.fab svg { width: 28px; height: 28px; }\n.fab .alert-dot {\n  position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%;\n  background: var(--full); border: 2px solid #fff; display: none;\n}\n.fab.has-alert .alert-dot { display: block; }\n.layer.open .fab { display: none; }\n\n/* ---------- Panel ---------- */\n.panel {\n  position: absolute; inset: 0; background: var(--bg); pointer-events: auto;\n  display: none; flex-direction: column; overscroll-behavior: contain;\n}\n.layer.open .panel { display: flex; }\n/* Medienabfragen sehen die (breite) Desktop-Seite, deshalb setzt panel.js die Klasse selbst. */\n.layer.wide .panel { left: auto; width: 480px; box-shadow: -6px 0 24px rgba(0,0,0,.25); }\n.topbar {\n  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px;\n  border-bottom: 1px solid var(--line); background: var(--card);\n}\n.topbar h1 { font-size: 18px; margin: 0; flex: 1; font-weight: 650; }\n.icon-btn {\n  min-width: 48px; min-height: 48px; border: 0; background: transparent; border-radius: 12px;\n  font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center;\n}\n.icon-btn:active { background: var(--line); }\n.tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--line); }\n.tab {\n  flex: 1; min-height: 48px; border: 0; background: transparent; cursor: pointer;\n  font-size: 16px; color: var(--muted); border-bottom: 3px solid transparent;\n}\n.tab[aria-selected=\"true\"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }\n.content {\n  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;\n  padding: 12px 12px 32px;\n}\n\n/* ---------- Angriffs-Hinweis ---------- */\n.alert-banner {\n  display: none; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px;\n  background: var(--full); color: #fff; font-weight: 600;\n}\n.alert-banner.show { display: flex; }\n.alert-banner a { text-decoration: underline; margin-left: auto; padding: 8px 0; }\n\n/* ---------- Karten ---------- */\n.card {\n  background: var(--card); border: 1px solid var(--line); border-radius: 14px;\n  padding: 4px 14px 12px; margin-bottom: 12px;\n}\n.card.is-stale { opacity: .8; }\n.card-head {\n  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 48px;\n  padding: 10px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px;\n}\n.city-name { font-size: 18px; font-weight: 650; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }\n.coords { color: var(--muted); }\n.age { color: var(--muted); font-size: 14px; flex-basis: 100%; }\n.age.stale { color: var(--high); font-weight: 600; }\n.badge { font-size: 12px; background: var(--accent); color: var(--accent-text); border-radius: 8px; padding: 1px 7px; vertical-align: 2px; text-decoration: none; display: inline-block; }\n.card-title { font-weight: 650; padding: 10px 0 8px; }\n.hint { color: var(--muted); margin: 6px 0; }\n.hint.big { font-size: 17px; padding: 24px 8px; text-align: center; }\n.hint.small { font-size: 14px; margin: 2px 0; }\n\n.res { padding: 6px 0; }\n.res-head, .res-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }\n.res-name { display: inline-flex; align-items: center; gap: 6px; }\n.res-amount { font-variant-numeric: tabular-nums; font-weight: 600; }\n.res-amount small { color: var(--muted); font-weight: 400; font-size: 14px; }\n.res-foot { font-size: 14px; }\n.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }\n.dot-wood { background: var(--wood); } .dot-wine { background: var(--wine); }\n.dot-marble { background: var(--marble); } .dot-crystal { background: var(--crystal); }\n.dot-sulfur { background: var(--sulfur); }\n.bar { height: 10px; background: var(--bar); border-radius: 5px; overflow: hidden; margin: 4px 0; }\n.fill { height: 100%; border-radius: 5px; }\n.fill-ok { background: var(--ok); } .fill-high { background: var(--high); } .fill-full { background: var(--full); }\n.rate { font-variant-numeric: tabular-nums; color: var(--muted); }\n.rate.pos { color: var(--pos); } .rate.neg { color: var(--neg); }\n.note { color: var(--muted); }\n.note.warn { color: var(--full); font-weight: 600; }\n\n.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }\n.sum-cell { display: flex; flex-direction: column; }\n.sum-cell strong { font-size: 18px; font-variant-numeric: tabular-nums; }\n.sum-cell .rate { font-size: 14px; }\n\n.mil-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; }\n.mil-title { font-weight: 600; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; margin: 4px 0; }\n.mil-list { list-style: none; margin: 0; padding: 0; }\n.mil-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }\n.mil-list li:last-child { border-bottom: 0; }\n.mil-list strong { font-variant-numeric: tabular-nums; }\n\n/* ---------- Einstellungen ---------- */\n.setting {\n  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px;\n  padding: 8px 0; border-bottom: 1px solid var(--line);\n}\n.setting:last-child { border-bottom: 0; }\n.setting .label { flex: 1; }\n.setting .label small { display: block; color: var(--muted); font-size: 14px; }\n.switch { position: relative; width: 56px; height: 32px; flex: none; }\n.switch input { position: absolute; inset: -8px; opacity: 0; width: 72px; height: 48px; margin: 0; cursor: pointer; z-index: 1; }\n.switch span { position: absolute; inset: 0; background: var(--bar); border-radius: 16px; transition: background .15s; }\n.switch span::after {\n  content: \"\"; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;\n  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s;\n}\n.switch input:checked + span { background: var(--accent); }\n.switch input:checked + span::after { transform: translateX(24px); }\nselect { min-height: 44px; min-width: 120px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }\n.btn {\n  min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line);\n  background: var(--card); cursor: pointer; font-weight: 600;\n}\n.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }\n.btn.danger { color: var(--full); }\n.btn-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 0; }\ntextarea.debug {\n  width: 100%; height: 160px; font: 12px/1.3 ui-monospace, monospace; border-radius: 10px;\n  border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 8px; display: none;\n}\ntextarea.debug.show { display: block; }\n.status { color: var(--pos); font-size: 14px; min-height: 20px; }\n.footer-note { color: var(--muted); font-size: 14px; padding: 8px 2px; }\n\n/* ---------- Gold-Chip über dem Button ---------- */\n.gold-chip {\n  position: absolute; bottom: 88px; right: 12px; pointer-events: auto; display: none;\n  flex-direction: column; align-items: flex-end; gap: 0; min-height: 44px; padding: 4px 12px;\n  border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text);\n  box-shadow: 0 3px 10px rgba(0,0,0,.25); font-size: 14px; line-height: 1.25; font-weight: 600;\n  font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.gold-chip.show { display: flex; }\n.gold-chip.left { right: auto; left: 12px; align-items: flex-start; }\n.gold-chip .rate { font-size: 13px; }\n.layer.no-chip .gold-chip, .layer.open .gold-chip { display: none; }\n.topbar h1 { font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.topbar h1 .rate { font-size: 15px; font-weight: 600; margin-left: 6px; }\n.tab.narrow { flex: 0 0 52px; font-size: 20px; }\n.tab { font-size: 15px; padding: 0 2px; }\n\n/* ---------- Gold-Karte ---------- */\n.gold-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }\n.gold-main strong { font-size: 26px; font-variant-numeric: tabular-nums; }\n.rate.big { font-size: 18px; font-weight: 650; }\n.gold-list { margin-top: 6px; }\n\n/* ---------- Stadt / Insel ---------- */\n.city-name.plain { text-decoration: none; }\n.badge.alt { background: var(--line); color: var(--text); }\n.busy-line { margin: 6px 0; font-weight: 600; color: var(--high); }\n.city-head { padding-bottom: 6px; }\n.city-head .btn-row { padding: 4px 0 6px; }\n.b-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }\n.layer.wide .b-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.b-tile {\n  display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 10px; text-align: left;\n  background: var(--card); border: 1px solid var(--line); border-radius: 12px; cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.b-tile:active, .i-row:active { background: var(--line); }\n.b-tile.is-busy { border-color: var(--high); box-shadow: inset 0 0 0 1px var(--high); }\n.b-tile.can-up { border-color: var(--ok); }\n.b-tile.free { border-style: dashed; color: var(--muted); min-height: 48px; }\n.b-icon { font-size: 22px; width: 28px; text-align: center; flex: none; }\n.b-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.b-name { font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }\n.b-status { font-size: 12px; color: var(--muted); }\n.b-status.busy { color: var(--high); font-weight: 600; }\n.b-status.up { color: var(--pos); }\n.b-level {\n  flex: none; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; background: var(--accent);\n  color: var(--accent-text); font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center;\n  font-variant-numeric: tabular-nums;\n}\n.b-level.small { min-width: 32px; height: 32px; font-size: 15px; }\n.dot.big { width: 18px; height: 18px; }\n.list-card { padding: 2px 0; overflow: hidden; }\n.i-row {\n  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; text-align: left;\n  background: transparent; border: 0; border-bottom: 1px solid var(--line); cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.i-row:last-child { border-bottom: 0; }\n.i-row.own { background: color-mix(in srgb, var(--accent) 12%, transparent); }\n.i-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.i-owner { font-size: 14px; color: var(--muted); }\n.i-owner b { color: var(--text); font-weight: 600; }\n.state { font-size: 12px; border-radius: 6px; padding: 0 6px; background: var(--line); color: var(--text); }\n.st-inactive .state { background: var(--high); color: #fff; }\n.st-vacation .state { background: var(--crystal); color: #fff; }\n.chev { color: var(--muted); font-size: 24px; }\n\n/* ---------- Hafen-Timer ---------- */\n.fab .harbor-dot {\n  position: absolute; bottom: -2px; left: -2px; min-width: 22px; height: 22px; border-radius: 11px; font-size: 13px;\n  font-style: normal; line-height: 22px; text-align: center; background: var(--high); color: #fff;\n  border: 2px solid #fff; display: none;\n}\n.fab.harbor-soon .harbor-dot { display: block; }\n.fab.harbor-late .harbor-dot { display: block; background: var(--full); }\n.tab.urgent { color: var(--high); font-weight: 700; }\n.hb-main { font-size: 17px; margin: 4px 0; }\n.hb-main strong { font-size: 22px; font-variant-numeric: tabular-nums; }\n.hb-in { color: var(--muted); font-size: 15px; }\n.hb-line { color: var(--muted); font-size: 14px; margin: 2px 0; }\n.hb-line b { color: var(--text); font-weight: 600; }\n.hb-line.warn { color: var(--high); font-weight: 600; }\n.hb-badge { font-size: 13px; font-weight: 700; border-radius: 8px; padding: 1px 8px; background: var(--line); }\n.hb-soon { border-color: var(--high); box-shadow: inset 0 0 0 1px var(--high); }\n.hb-soon .hb-badge { background: var(--high); color: #fff; }\n.hb-late { border-color: var(--full); box-shadow: inset 0 0 0 2px var(--full); }\n.hb-late .hb-badge { background: var(--full); color: #fff; }\n.hb-back { opacity: .7; }\n.card select[data-harbor-pick] { flex: 1; min-width: 0; }\n";
+IKM.VERSION = "0.5.1";
+IKM.css = ":host { all: initial; }\n* { box-sizing: border-box; }\n\n.layer {\n  --bg: #f6f3ec; --card: #ffffff; --text: #1f1b16; --muted: #6b6257; --line: #e4ddd0;\n  --accent: #8a5a1f; --accent-text: #ffffff; --bar: #ece6da;\n  --ok: #4f8a3a; --high: #d08a1c; --full: #c7362b; --pos: #2f7a2b; --neg: #b3261e;\n  --wood: #8b5a2b; --wine: #8e2c5a; --marble: #9aa3ad; --crystal: #3a8fb7; --sulfur: #c9a227;\n  position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none;\n  font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 16px; line-height: 1.4; color: var(--text);\n  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;\n}\n@media (prefers-color-scheme: dark) {\n  .layer:not([data-theme=\"light\"]) {\n    --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n    --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n    --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n  }\n}\n.layer[data-theme=\"dark\"] {\n  --bg: #15130f; --card: #221f1a; --text: #f1ece3; --muted: #aaa093; --line: #36312a;\n  --accent: #d39a52; --accent-text: #1b150d; --bar: #36312a;\n  --pos: #7cc46a; --neg: #ff8a80; --marble: #b8c0c9;\n}\n\nbutton, select, input { font: inherit; color: inherit; }\na { color: inherit; text-decoration: none; }\n\n/* ---------- schwebender Button ---------- */\n.fab {\n  position: absolute; bottom: 20px; right: 16px; width: 60px; height: 60px; border-radius: 50%;\n  border: 0; background: var(--accent); color: var(--accent-text); pointer-events: auto;\n  box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center;\n  font-size: 26px; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.fab.left { right: auto; left: 16px; }\n.fab svg { width: 28px; height: 28px; }\n.fab .alert-dot {\n  position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%;\n  background: var(--full); border: 2px solid #fff; display: none;\n}\n.fab.has-alert .alert-dot { display: block; }\n.layer.open .fab { display: none; }\n\n/* ---------- Panel ---------- */\n.panel {\n  position: absolute; inset: 0; background: var(--bg); pointer-events: auto;\n  display: none; flex-direction: column; overscroll-behavior: contain;\n}\n.layer.open .panel { display: flex; }\n/* Medienabfragen sehen die (breite) Desktop-Seite, deshalb setzt panel.js die Klasse selbst. */\n.layer.wide .panel { left: auto; width: 480px; box-shadow: -6px 0 24px rgba(0,0,0,.25); }\n.topbar {\n  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px;\n  border-bottom: 1px solid var(--line); background: var(--card);\n}\n.topbar h1 { font-size: 18px; margin: 0; flex: 1; font-weight: 650; }\n.icon-btn {\n  min-width: 48px; min-height: 48px; border: 0; background: transparent; border-radius: 12px;\n  font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center;\n}\n.icon-btn:active { background: var(--line); }\n.tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--line); }\n.tab {\n  flex: 1; min-height: 48px; border: 0; background: transparent; cursor: pointer;\n  font-size: 16px; color: var(--muted); border-bottom: 3px solid transparent;\n}\n.tab[aria-selected=\"true\"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }\n.content {\n  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;\n  padding: 12px 12px 32px;\n}\n\n/* ---------- Angriffs-Hinweis ---------- */\n.alert-banner {\n  display: none; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px;\n  background: var(--full); color: #fff; font-weight: 600;\n}\n.alert-banner.show { display: flex; }\n.alert-banner a { text-decoration: underline; margin-left: auto; padding: 8px 0; }\n\n/* ---------- Karten ---------- */\n.card {\n  background: var(--card); border: 1px solid var(--line); border-radius: 14px;\n  padding: 4px 14px 12px; margin-bottom: 12px;\n}\n.card.is-stale { opacity: .8; }\n.card-head {\n  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 48px;\n  padding: 10px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px;\n}\n.city-name { font-size: 18px; font-weight: 650; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }\n.coords { color: var(--muted); }\n.age { color: var(--muted); font-size: 14px; flex-basis: 100%; }\n.age.stale { color: var(--high); font-weight: 600; }\n.badge { font-size: 12px; background: var(--accent); color: var(--accent-text); border-radius: 8px; padding: 1px 7px; vertical-align: 2px; text-decoration: none; display: inline-block; }\n.card-title { font-weight: 650; padding: 10px 0 8px; }\n.hint { color: var(--muted); margin: 6px 0; }\n.hint.big { font-size: 17px; padding: 24px 8px; text-align: center; }\n.hint.small { font-size: 14px; margin: 2px 0; }\n\n.res { padding: 6px 0; }\n.res-head, .res-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }\n.res-name { display: inline-flex; align-items: center; gap: 6px; }\n.res-amount { font-variant-numeric: tabular-nums; font-weight: 600; }\n.res-amount small { color: var(--muted); font-weight: 400; font-size: 14px; }\n.res-foot { font-size: 14px; }\n.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }\n.dot-wood { background: var(--wood); } .dot-wine { background: var(--wine); }\n.dot-marble { background: var(--marble); } .dot-crystal { background: var(--crystal); }\n.dot-sulfur { background: var(--sulfur); }\n.bar { height: 10px; background: var(--bar); border-radius: 5px; overflow: hidden; margin: 4px 0; }\n.fill { height: 100%; border-radius: 5px; }\n.fill-ok { background: var(--ok); } .fill-high { background: var(--high); } .fill-full { background: var(--full); }\n.rate { font-variant-numeric: tabular-nums; color: var(--muted); }\n.rate.pos { color: var(--pos); } .rate.neg { color: var(--neg); }\n.note { color: var(--muted); }\n.note.warn { color: var(--full); font-weight: 600; }\n\n.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }\n.sum-cell { display: flex; flex-direction: column; }\n.sum-cell strong { font-size: 18px; font-variant-numeric: tabular-nums; }\n.sum-cell .rate { font-size: 14px; }\n\n.mil-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; }\n.mil-title { font-weight: 600; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; margin: 4px 0; }\n.mil-list { list-style: none; margin: 0; padding: 0; }\n.mil-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }\n.mil-list li:last-child { border-bottom: 0; }\n.mil-list strong { font-variant-numeric: tabular-nums; }\n\n/* ---------- Einstellungen ---------- */\n.setting {\n  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px;\n  padding: 8px 0; border-bottom: 1px solid var(--line);\n}\n.setting:last-child { border-bottom: 0; }\n.setting .label { flex: 1; }\n.setting .label small { display: block; color: var(--muted); font-size: 14px; }\n.switch { position: relative; width: 56px; height: 32px; flex: none; }\n.switch input { position: absolute; inset: -8px; opacity: 0; width: 72px; height: 48px; margin: 0; cursor: pointer; z-index: 1; }\n.switch span { position: absolute; inset: 0; background: var(--bar); border-radius: 16px; transition: background .15s; }\n.switch span::after {\n  content: \"\"; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;\n  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s;\n}\n.switch input:checked + span { background: var(--accent); }\n.switch input:checked + span::after { transform: translateX(24px); }\nselect { min-height: 44px; min-width: 120px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }\n.btn {\n  min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line);\n  background: var(--card); cursor: pointer; font-weight: 600;\n}\n.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }\n.btn.danger { color: var(--full); }\n.btn-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 0; }\ntextarea.debug {\n  width: 100%; height: 160px; font: 12px/1.3 ui-monospace, monospace; border-radius: 10px;\n  border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 8px; display: none;\n}\ntextarea.debug.show { display: block; }\n.status { color: var(--pos); font-size: 14px; min-height: 20px; }\n.footer-note { color: var(--muted); font-size: 14px; padding: 8px 2px; }\n\n/* ---------- Gold-Chip über dem Button ---------- */\n.gold-chip {\n  position: absolute; bottom: 88px; right: 12px; pointer-events: auto; display: none;\n  flex-direction: column; align-items: flex-end; gap: 0; min-height: 44px; padding: 4px 12px;\n  border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text);\n  box-shadow: 0 3px 10px rgba(0,0,0,.25); font-size: 14px; line-height: 1.25; font-weight: 600;\n  font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent;\n}\n.gold-chip.show { display: flex; }\n.gold-chip.left { right: auto; left: 12px; align-items: flex-start; }\n.gold-chip .rate { font-size: 13px; }\n.layer.no-chip .gold-chip, .layer.open .gold-chip { display: none; }\n.topbar h1 { font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.topbar h1 .rate { font-size: 15px; font-weight: 600; margin-left: 6px; }\n.tab.narrow { flex: 0 0 52px; font-size: 20px; }\n.tab { font-size: 15px; padding: 0 2px; }\n\n/* ---------- Gold-Karte ---------- */\n.gold-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }\n.gold-main strong { font-size: 26px; font-variant-numeric: tabular-nums; }\n.rate.big { font-size: 18px; font-weight: 650; }\n.gold-list { margin-top: 6px; }\n\n/* ---------- Stadt / Insel ---------- */\n.city-name.plain { text-decoration: none; }\n.badge.alt { background: var(--line); color: var(--text); }\n.busy-line { margin: 6px 0; font-weight: 600; color: var(--high); }\n.city-head { padding-bottom: 6px; }\n.city-head .btn-row { padding: 4px 0 6px; }\n.b-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }\n.layer.wide .b-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.b-tile {\n  display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 10px; text-align: left;\n  background: var(--card); border: 1px solid var(--line); border-radius: 12px; cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.b-tile:active, .i-row:active { background: var(--line); }\n.b-tile.is-busy { border-color: var(--high); box-shadow: inset 0 0 0 1px var(--high); }\n.b-tile.can-up { border-color: var(--ok); }\n.b-tile.free { border-style: dashed; color: var(--muted); min-height: 48px; }\n.b-icon { font-size: 22px; width: 28px; text-align: center; flex: none; }\n.b-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.b-name { font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }\n.b-status { font-size: 12px; color: var(--muted); }\n.b-status.busy { color: var(--high); font-weight: 600; }\n.b-status.up { color: var(--pos); }\n.b-level {\n  flex: none; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; background: var(--accent);\n  color: var(--accent-text); font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center;\n  font-variant-numeric: tabular-nums;\n}\n.b-level.small { min-width: 32px; height: 32px; font-size: 15px; }\n.dot.big { width: 18px; height: 18px; }\n.list-card { padding: 2px 0; overflow: hidden; }\n.i-row {\n  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; text-align: left;\n  background: transparent; border: 0; border-bottom: 1px solid var(--line); cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.i-row:last-child { border-bottom: 0; }\n.i-row.own { background: color-mix(in srgb, var(--accent) 12%, transparent); }\n.i-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.i-owner { font-size: 14px; color: var(--muted); }\n.i-owner b { color: var(--text); font-weight: 600; }\n.state { font-size: 12px; border-radius: 6px; padding: 0 6px; background: var(--line); color: var(--text); }\n.st-inactive .state { background: var(--high); color: #fff; }\n.st-vacation .state { background: var(--crystal); color: #fff; }\n.chev { color: var(--muted); font-size: 24px; }\n\n/* ---------- Hafen-Timer ---------- */\n.fab .harbor-dot {\n  position: absolute; bottom: -2px; left: -2px; min-width: 22px; height: 22px; border-radius: 11px; font-size: 13px;\n  font-style: normal; line-height: 22px; text-align: center; background: var(--high); color: #fff;\n  border: 2px solid #fff; display: none;\n}\n.fab.harbor-soon .harbor-dot { display: block; }\n.fab.harbor-late .harbor-dot { display: block; background: var(--full); }\n.tab.urgent { color: var(--high); font-weight: 700; }\n.hb-main { font-size: 17px; margin: 4px 0; }\n.hb-main strong { font-size: 22px; font-variant-numeric: tabular-nums; }\n.hb-in { color: var(--muted); font-size: 15px; }\n.hb-line { color: var(--muted); font-size: 14px; margin: 2px 0; }\n.hb-line b { color: var(--text); font-weight: 600; }\n.hb-line.warn { color: var(--high); font-weight: 600; }\n.hb-badge { font-size: 13px; font-weight: 700; border-radius: 8px; padding: 1px 8px; background: var(--line); }\n.hb-soon { border-color: var(--high); box-shadow: inset 0 0 0 1px var(--high); }\n.hb-soon .hb-badge { background: var(--high); color: #fff; }\n.hb-late { border-color: var(--full); box-shadow: inset 0 0 0 2px var(--full); }\n.hb-late .hb-badge { background: var(--full); color: #fff; }\n.hb-back { opacity: .7; }\n.card select[data-harbor-pick] { flex: 1; min-width: 0; }\n\n/* ---------- Generalsübersicht ---------- */\n.layer { --in: #d2342a; --out: #2f6fd0; --sea: #dfe9ef; --grid: rgba(40,70,90,.10); --grid5: rgba(40,70,90,.25); }\n@media (prefers-color-scheme: dark) {\n  .layer:not([data-theme=\"light\"]) { --in: #ff6b5e; --out: #6aa5ff; --sea: #17242c; --grid: rgba(180,210,230,.08); --grid5: rgba(180,210,230,.22); }\n}\n.layer[data-theme=\"dark\"] { --in: #ff6b5e; --out: #6aa5ff; --sea: #17242c; --grid: rgba(180,210,230,.08); --grid5: rgba(180,210,230,.22); }\n.g-chips { display: flex; gap: 8px; margin-bottom: 10px; }\n.g-chip {\n  flex: 1; min-height: 44px; border-radius: 22px; border: 1px solid var(--line); background: var(--card);\n  font-size: 15px; cursor: pointer; padding: 0 8px; white-space: nowrap;\n}\n.g-chip b { font-variant-numeric: tabular-nums; }\n.g-chip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }\n.g-chip.incoming.on { background: var(--in); border-color: var(--in); color: #fff; }\n.g-chip.outgoing.on { background: var(--out); border-color: var(--out); color: #fff; }\n.g-map-card { padding: 8px; }\n.g-map { display: block; width: 100%; height: auto; max-height: 62vh; border-radius: 10px; touch-action: manipulation; }\n.g-sea { fill: var(--sea); }\n.g-grid { stroke: var(--grid); stroke-width: .05; }\n.g-grid5 { stroke: var(--grid5); stroke-width: .09; }\n.g-axis { fill: var(--muted); text-anchor: middle; font-family: inherit; }\n.g-own { fill: var(--muted); opacity: .75; }\n.g-line { fill: none; stroke-linecap: round; opacity: .8; }\n.g-line.incoming { stroke: var(--in); }\n.g-line.outgoing { stroke: var(--out); stroke-dasharray: 1 .6; }\n.g-head.incoming { fill: var(--in); }\n.g-head.outgoing { fill: var(--out); }\n.g-hit { fill: transparent; }\n.g-pt { cursor: pointer; }\n.g-dot { stroke: #fff; }\n.g-dot.incoming { fill: var(--in); }\n.g-dot.outgoing { fill: var(--out); }\n.g-dot.sel, .g-src.sel { stroke: var(--text); }\n.g-ring { fill: none; stroke: var(--out); }\n.g-src { fill: var(--sea); }\n.g-src.incoming { stroke: var(--in); }\n.g-src.outgoing { stroke: var(--out); }\n.g-num { fill: #fff; text-anchor: middle; font-weight: 700; font-family: inherit; pointer-events: none; }\n.g-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); padding: 8px 4px 2px; }\n.g-legend .lg { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }\n.lg.incoming { background: var(--in); }\n.lg.outgoing { background: var(--out); }\n.lg.own { background: var(--muted); border-radius: 3px; }\n.g-focus { align-self: center; font-weight: 600; flex: 1; }\n.g-section { font-weight: 700; margin: 16px 4px 6px; font-size: 15px; text-transform: uppercase; letter-spacing: .03em; }\n.g-section.incoming { color: var(--in); }\n.g-section.outgoing { color: var(--out); }\n.g-card.incoming { border-left: 4px solid var(--in); }\n.g-card.outgoing { border-left: 4px solid var(--out); }\n.g-badge { border-radius: 8px; padding: 1px 8px; font-size: 14px; font-weight: 700; color: #fff; }\n.g-badge.incoming { background: var(--in); }\n.g-badge.outgoing { background: var(--out); }\n.g-city { color: var(--muted); font-weight: 400; }\n.coords.warn { color: var(--high); }\n.g-rows { list-style: none; margin: 0; padding: 0; }\n.g-row { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); align-items: flex-start; }\n.g-when { flex: 0 0 76px; display: flex; flex-direction: column; }\n.g-when b { font-size: 18px; font-variant-numeric: tabular-nums; }\n.g-when small { color: var(--muted); font-size: 13px; }\n.g-when.running b { color: var(--in); font-size: 15px; }\n.g-what { flex: 1; min-width: 0; font-size: 15px; }\n.g-mission { font-weight: 600; }\n.g-mission.fight { color: var(--in); }\n.g-from { display: block; color: var(--muted); font-size: 14px; }\n.g-from a, .g-card .city-name a { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }\n.g-src-line { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }\n.g-src-line span { flex: 1; display: flex; flex-direction: column; }\n.g-src-line small { color: var(--muted); font-size: 13px; }\n.hint.warn { color: var(--high); }\n.g-row:first-child { border-top: 0; }\n";
 // ---- src/core/model.js ----
 /*
  * Reine Berechnungsfunktionen (kein DOM, kein Speicher) – werden mit Node getestet.
@@ -288,7 +288,7 @@ IKM.capture = (function () {
   var SENSITIVE = /actionrequest|token|session|password|passwort|email|mail|login|cookie/i;
 
   var listeners = [];
-  var debugLog = { xhr: [], model: null, dom: null, military: null, report: null, errors: [] };
+  var debugLog = { xhr: [], model: null, dom: null, military: null, report: null, general: null, errors: [] };
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -683,6 +683,137 @@ IKM.capture = (function () {
     return one ? [one] : [];
   }
 
+  /* ------------------------------------------------------- Generalsansicht */
+
+  // Botschaft -> Generalsansicht. Aufbau (table.embassyTable, Spalten Zeit | Auftrag |
+  // Einheiten | von | nach, Zeit als Countdown-Skript mit enddate) stammt aus einem
+  // öffentlichen Parser, ist aber nicht an Felix' Server bestätigt.
+  var GENERAL_VIEWS = { embassyGeneralAttacksToAlly: 'incoming', embassyGeneralAttacksFromAlly: 'outgoing' };
+  var COORD_RE = /\[\s*(\d{1,3})\s*:\s*(\d{1,3})\s*\]/;
+
+  function coordsIn(text) {
+    var m = COORD_RE.exec(String(text || ''));
+    return m ? '[' + m[1] + ':' + m[2] + ']' : '';
+  }
+
+  /** "1T 2h 5m 3s", "2 Std. 5 Min.", "12m 4s" -> ms, sonst null. */
+  function parseDuration(text) {
+    var t = String(text || '').toLowerCase();
+    var re = /(\d+)\s*(t|d|tag|tage|day|days|h|std|stunde|stunden|hour|hours|m|min|minute|minuten|s|sek|sec|sekunde|sekunden)\b\.?/g;
+    var ms = 0, hit = false, m;
+    var UNIT = { t: 86400, d: 86400, tag: 86400, tage: 86400, day: 86400, days: 86400,
+      h: 3600, std: 3600, stunde: 3600, stunden: 3600, hour: 3600, hours: 3600,
+      m: 60, min: 60, minute: 60, minuten: 60, s: 1, sek: 1, sec: 1, sekunde: 1, sekunden: 1 };
+    while ((m = re.exec(t))) { ms += +m[1] * UNIT[m[2]] * 1000; hit = true; }
+    return hit ? ms : null;
+  }
+
+  /** Ankunft aus der Zeitspalte: Countdown-Skript (enddate/currentdate in Sekunden) oder Text. */
+  function arrivalOf(cell, now) {
+    var scripts = cell.querySelectorAll ? cell.querySelectorAll('script') : [];
+    for (var i = 0; i < scripts.length; i++) {
+      var src = scripts[i].textContent || '';
+      var e = /enddate['"]?\s*[:=]\s*(\d{9,13})/i.exec(src);
+      if (!e) continue;
+      var end = +e[1]; if (end < 1e12) end *= 1000;
+      var c = /currentdate['"]?\s*[:=]\s*(\d{9,13})/i.exec(src);
+      if (c) { var cur = +c[1]; if (cur < 1e12) cur *= 1000; return now + (end - cur); }
+      return end;
+    }
+    var text = textOf(cell);
+    var d = parseDuration(text);
+    if (d !== null) return now + d;
+    var abs = parseGameTime(text);
+    return abs;
+  }
+
+  /** Spieler und Stadt aus einer Zelle („Spieler (Stadt)“, beides verlinkt). */
+  function sideOf(cell) {
+    var links = cell.querySelectorAll('a');
+    var city = null, player = null;
+    for (var i = 0; i < links.length; i++) {
+      var href = links[i].getAttribute('href') || '';
+      var cid = paramOf(href, 'cityId') || paramOf(href, 'cityid');
+      if (cid) city = { el: links[i], id: cid, href: href };
+      else if (!player) player = links[i];
+    }
+    if (!player && links.length > 1 && city && links[0] !== city.el) player = links[0];
+    var text = textOf(cell);
+    var cityName = city ? textOf(city.el) : '';
+    var playerName = player ? textOf(player) : text.replace(cityName, '').replace(/[()[\]\d:]/g, '').trim();
+    var coords = coordsIn(city ? textOf(city.el) + ' ' + (city.el.getAttribute('title') || '') : '') || coordsIn(text);
+    return {
+      player: playerName,
+      city: cityName.replace(COORD_RE, '').replace(/[()]/g, '').trim(),
+      cityId: city ? city.id : null,
+      islandId: city ? paramOf(city.href, 'islandId') : null,
+      coords: coords
+    };
+  }
+
+  /** Liest die Tabelle der Generalsansicht. Zeilen ohne 5 Spalten (Kopf, „keine Angriffe“) fallen weg. */
+  function parseGeneral(root, now) {
+    if (!root || !root.querySelectorAll) return null;
+    now = now || Date.now();
+    // Vor der Tabelle steht ein Filter (table.search: Alle / Landeinheiten / Schiffe), deshalb
+    // alle Zeilen aller Tabellen prüfen; Filterzeilen haben keine Stadt-Links und fallen weg.
+    var scope = root.querySelector('table.embassyTable') ? root.querySelectorAll('table.embassyTable tr') : root.querySelectorAll('tr');
+    if (!scope.length && !root.querySelector('table')) return null;
+    var rows = scope;
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var cells = rows[i].querySelectorAll('td');
+      if (cells.length < 5) continue;
+      var from = sideOf(cells[3]), to = sideOf(cells[4]);
+      if (!from.cityId && !to.cityId) continue;
+      out.push({
+        arrival: arrivalOf(cells[0], now),
+        mission: textOf(cells[1]),
+        units: M.num(textOf(cells[2]).replace(/[.,\s]/g, '')),
+        from: from,
+        to: to
+      });
+    }
+    return out;
+  }
+
+  /** Merkt sich Koordinaten aus Stadt-Links mit „[x:y]“ im Text oder Tooltip (z. B. Mitgliederliste). */
+  function harvestCoords(world, root) {
+    if (!root || !root.querySelectorAll) return 0;
+    var links = root.querySelectorAll('a[href*="cityId="]');
+    var n = 0;
+    world.coords = world.coords || {};
+    for (var i = 0; i < links.length; i++) {
+      var cid = paramOf(links[i].getAttribute('href'), 'cityId');
+      var c = coordsIn(textOf(links[i]) + ' ' + (links[i].getAttribute('title') || ''));
+      if (cid && c && world.coords[cid] !== c) { world.coords[cid] = c; n++; }
+    }
+    return n;
+  }
+
+  /** Link zum erneuten Öffnen der Ansicht (ohne Sicherheitsschlüssel und ajax). */
+  function cleanViewLink(url, view) {
+    var s = String(url || '');
+    if (s.indexOf('view=' + view) === -1) return '';
+    var q = s.slice(s.indexOf('?') + 1).split('&').filter(function (kv) {
+      return kv && !/^(actionRequest|ajax|backgroundView|templateView|currentCityId)=/i.test(kv);
+    });
+    return '?' + q.join('&');
+  }
+
+  function applyGeneral(world, kind, rows, link) {
+    if (!rows) return false;
+    world.general = world.general || {};
+    world.general[kind] = { rows: rows.slice(0, 300), updatedAt: Date.now(), link: link || (world.general[kind] && world.general[kind].link) || '' };
+    world.coords = world.coords || {};
+    rows.forEach(function (r) {
+      [r.from, r.to].forEach(function (s) { if (s.cityId && s.coords) world.coords[s.cityId] = s.coords; });
+    });
+    var ids = Object.keys(world.coords);
+    if (ids.length > 3000) ids.slice(0, ids.length - 3000).forEach(function (id) { delete world.coords[id]; });
+    return true;
+  }
+
   /* ------------------------------------------------------- Seite auslesen */
 
   function gameModel() {
@@ -877,9 +1008,9 @@ IKM.capture = (function () {
       world.foreign[s.id] = { name: s.name, owner: s.ownerName, islandId: data.id, coords: data.coords, at: Date.now() };
     });
     var ids = Object.keys(world.foreign);
-    if (ids.length > 400) {
+    if (ids.length > 1500) {
       ids.sort(function (a, b) { return world.foreign[a].at - world.foreign[b].at; });
-      ids.slice(0, ids.length - 400).forEach(function (id) { delete world.foreign[id]; });
+      ids.slice(0, ids.length - 1500).forEach(function (id) { delete world.foreign[id]; });
     }
   }
 
@@ -953,6 +1084,11 @@ IKM.capture = (function () {
         applyMilitary(world, selectedCityId(), parseMilitary(root), root.innerHTML);
       }
       var vid = currentViewId();
+      if (vid && GENERAL_VIEWS[vid] && document.getElementById(vid)) {
+        var gv = document.getElementById(vid);
+        applyGeneral(world, GENERAL_VIEWS[vid], parseGeneral(gv), cleanViewLink(location.href, vid));
+        harvestCoords(world, gv);
+      }
       if (vid && REPORT_VIEW.test(vid) && document.getElementById(vid)) {
         var rv = document.getElementById(vid);
         parseCombatReports(rv, ownIds(world), reportIdFrom(location.search)).forEach(function (r) {
@@ -992,6 +1128,19 @@ IKM.capture = (function () {
           if (!Array.isArray(entry) || entry[0] !== 'changeView' || !Array.isArray(entry[1])) return;
           var view = String(entry[1][0] || '');
           if (typeof entry[1][1] !== 'string') return;
+          if (GENERAL_VIEWS[view]) {
+            var gdoc = new DOMParser().parseFromString(entry[1][1], 'text/html');
+            var grows = parseGeneral(gdoc);
+            var gh = entry[1][1], gi = gh.indexOf('id="mainview"');
+            gh = gh.slice(gi > 0 ? gi : 0, (gi > 0 ? gi : 0) + 16000);
+            // in 3500er-Stücken, damit der Debug-Export (kürzt lange Texte) alles behält
+            debugLog.general = { view: view, rows: grows ? grows.length : null, erkannt: grows ? grows.slice(0, 3) : null,
+              html: gh.match(/[\s\S]{1,3500}/g) };
+            changed = applyGeneral(world, GENERAL_VIEWS[view], grows, cleanViewLink(url, view)) || changed;
+            harvestCoords(world, gdoc);
+          } else if (/ally|member|embassy|diplomacy|highscore/i.test(view)) {
+            changed = harvestCoords(world, new DOMParser().parseFromString(entry[1][1], 'text/html')) > 0 || changed;
+          }
           if (view === 'cityMilitary') {
             var doc = new DOMParser().parseFromString(entry[1][1], 'text/html');
             changed = applyMilitary(world, selectedCityId(), parseMilitary(doc), entry[1][1]) || changed;
@@ -1131,7 +1280,11 @@ IKM.capture = (function () {
     parseCombatReport: parseCombatReport,
     parseCombatReports: parseCombatReports,
     parseGameTime: parseGameTime,
-    applyCombatReport: applyCombatReport
+    applyCombatReport: applyCombatReport,
+    parseDuration: parseDuration,
+    parseGeneral: parseGeneral,
+    cleanViewLink: cleanViewLink,
+    applyGeneral: applyGeneral
   };
 })();
 
@@ -2090,6 +2243,316 @@ IKM.harbor = (function () {
   };
 })();
 
+// ---- src/features/general.js ----
+/*
+ * Generalsübersicht: Angriffe auf die Allianz und Militäraktionen der Allianz
+ * auf einer kleinen Weltkarte (Ikariam-Koordinaten 1–100) plus Liste nach Ziel.
+ * Die Daten stammen aus der Generalsansicht der Botschaft, sobald du sie
+ * öffnest. Koordinaten kommen aus eigenen Städten, besuchten Inseln und
+ * Stadt-Links mit „[x:y]“. Nur Anzeige.
+ */
+IKM.general = (function () {
+  'use strict';
+
+  var M = IKM.model;
+  var esc = function (s) { return IKM.ui.esc(s); };
+  var HOUR = 3600 * 1000;
+  var ui = { dir: 'all', focus: null };
+  var DIR_LABEL = { incoming: 'Angriffe auf uns', outgoing: 'Unsere Angriffe' };
+
+  function xy(c) {
+    var m = /\[?\s*(\d{1,3})\s*:\s*(\d{1,3})\s*\]?/.exec(String(c || ''));
+    return m ? { x: +m[1], y: +m[2], key: m[1] + ':' + m[2] } : null;
+  }
+
+  /** Koordinaten einer Seite (Spieler/Stadt) aus allem, was bekannt ist. */
+  function coordsOf(world, side) {
+    if (!side) return null;
+    var id = side.cityId;
+    var c = side.coords ||
+      (id && world.cities && world.cities[id] && world.cities[id].coords) ||
+      (id && world.foreign && world.foreign[id] && world.foreign[id].coords) ||
+      (id && world.coords && world.coords[id]) ||
+      (side.islandId && world.islands && world.islands[side.islandId]) || '';
+    return xy(c);
+  }
+
+  /** Alle Bewegungen beider Ansichten mit Koordinaten. */
+  function events(world) {
+    var g = world.general || {};
+    var out = [];
+    ['incoming', 'outgoing'].forEach(function (dir) {
+      ((g[dir] && g[dir].rows) || []).forEach(function (r, i) {
+        out.push({ id: dir + i, dir: dir, r: r, from: coordsOf(world, r.from), to: coordsOf(world, r.to) });
+      });
+    });
+    return out;
+  }
+
+  function filtered(evts, dir, focus) {
+    return evts.filter(function (e) {
+      if (dir !== 'all' && e.dir !== dir) return false;
+      if (focus && !(e.to && e.to.key === focus) && !(e.from && e.from.key === focus)) return false;
+      return true;
+    });
+  }
+
+  /** Gruppen pro Zielstadt, die dringendste (früheste Ankunft, laufende Kämpfe zuerst) oben. */
+  function groups(evts) {
+    var map = {}, list = [];
+    evts.forEach(function (e) {
+      var k = e.dir + ':' + (e.r.to.cityId || e.r.to.city);
+      if (!map[k]) { map[k] = { key: k, dir: e.dir, to: e.r.to, coords: e.to, items: [] }; list.push(map[k]); }
+      map[k].items.push(e);
+    });
+    var first = function (g) {
+      return g.items.reduce(function (m, e) { var a = e.r.arrival || 0; return Math.min(m, a); }, Infinity);
+    };
+    list.forEach(function (g) {
+      g.items.sort(function (a, b) { return (a.r.arrival || 0) - (b.r.arrival || 0); });
+      g.first = first(g);
+    });
+    list.sort(function (a, b) { return (a.dir === b.dir ? 0 : (a.dir === 'incoming' ? -1 : 1)) || a.first - b.first; });
+    return list;
+  }
+
+  /** Kartenpunkte (pro Insel zusammengefasst), Linien und Ausschnitt. */
+  function mapModel(world, evts) {
+    var pts = {}, lines = [], seen = {};
+    var add = function (c, kind) {
+      if (!c) return null;
+      var p = pts[c.key] || (pts[c.key] = { x: c.x, y: c.y, key: c.key, incoming: 0, outgoing: 0, srcIn: 0, srcOut: 0 });
+      p[kind]++;
+      return p;
+    };
+    evts.forEach(function (e) {
+      add(e.to, e.dir);
+      add(e.from, e.dir === 'incoming' ? 'srcIn' : 'srcOut');
+      var lk = e.from && e.to ? e.dir + e.from.key + '>' + e.to.key : '';
+      if (lk && e.from.key !== e.to.key && !seen[lk]) { seen[lk] = 1; lines.push({ dir: e.dir, a: e.from, b: e.to }); }
+    });
+    var list = Object.keys(pts).map(function (k) { return pts[k]; });
+    var own = (world.order || []).map(function (id) { return world.cities[id] && xy(world.cities[id].coords); }).filter(Boolean);
+    var base = list.length ? list : own;
+    if (!base.length) return null;
+    var minX = 100, maxX = 1, minY = 100, maxY = 1;
+    base.forEach(function (p) {
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    });
+    // Breite mindestens 12 Inseln, Höhe zwischen 60 % und 100 % der Breite (passt aufs Handy)
+    var w = Math.max(12, maxX - minX + 4), h = maxY - minY + 4;
+    if (h > w) w = h;
+    h = Math.min(w, Math.max(h, w * 0.6));
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var box = { x: cx - w / 2, y: cy - h / 2, w: w, h: h };
+    return { points: list, lines: lines, own: own, box: box };
+  }
+
+  function n(v) { return Math.round(v * 100) / 100; }
+
+  function svgMap(model) {
+    var b = model.box, s = b.w;
+    var r = s * 0.034, sw = s * 0.006;
+    var parts = [];
+    // Raster wie auf der Weltkarte: jede Insel-Koordinate, alle 5 kräftiger und beschriftet
+    var step = s > 40 ? 5 : 1;
+    for (var gx = Math.ceil(b.x); gx <= b.x + b.w; gx += 1) {
+      if (gx % step) continue;
+      parts.push('<line class="g-grid' + (gx % 5 ? '' : ' g-grid5') + '" x1="' + gx + '" y1="' + n(b.y) + '" x2="' + gx + '" y2="' + n(b.y + b.h) + '"/>');
+      if (gx % 5 === 0) parts.push('<text class="g-axis" x="' + gx + '" y="' + n(b.y + s * 0.035) + '" font-size="' + n(s * 0.028) + '">' + gx + '</text>');
+    }
+    for (var gy = Math.ceil(b.y); gy <= b.y + b.h; gy += 1) {
+      if (gy % step) continue;
+      parts.push('<line class="g-grid' + (gy % 5 ? '' : ' g-grid5') + '" x1="' + n(b.x) + '" y1="' + gy + '" x2="' + n(b.x + b.w) + '" y2="' + gy + '"/>');
+      if (gy % 5 === 0) parts.push('<text class="g-axis" x="' + n(b.x + s * 0.012) + '" y="' + n(gy - s * 0.008) + '" font-size="' + n(s * 0.028) + '" text-anchor="start">' + gy + '</text>');
+    }
+    model.own.forEach(function (c) {
+      var q = r * 0.45;
+      parts.push('<rect class="g-own" x="' + n(c.x - q) + '" y="' + n(c.y - q) + '" width="' + n(2 * q) + '" height="' + n(2 * q) + '" rx="' + n(q * 0.3) + '"/>');
+    });
+    // Laufwege mit Pfeilspitze am Ziel
+    model.lines.forEach(function (l) {
+      var dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, len = Math.sqrt(dx * dx + dy * dy);
+      var ux = dx / len, uy = dy / len;
+      var ex = l.b.x - ux * r * 1.05, ey = l.b.y - uy * r * 1.05;
+      var ah = r * 0.75;
+      parts.push('<line class="g-line ' + l.dir + '" x1="' + n(l.a.x) + '" y1="' + n(l.a.y) + '" x2="' + n(ex - ux * ah * 0.6) + '" y2="' + n(ey - uy * ah * 0.6) + '" stroke-width="' + n(sw) + '"/>');
+      parts.push('<polygon class="g-head ' + l.dir + '" points="' + n(ex) + ',' + n(ey) + ' ' +
+        n(ex - ux * ah - uy * ah * 0.55) + ',' + n(ey - uy * ah + ux * ah * 0.55) + ' ' +
+        n(ex - ux * ah + uy * ah * 0.55) + ',' + n(ey - uy * ah - ux * ah * 0.55) + '"/>');
+    });
+    // Herkunftsinseln (klein, hohl), dann Ziele (groß, mit Anzahl)
+    model.points.forEach(function (p) {
+      if (p.incoming || p.outgoing) return;
+      var cls = p.srcIn && !p.srcOut ? 'incoming' : 'outgoing';
+      parts.push('<g class="g-pt" data-action="gen-focus" data-key="' + p.key + '">' +
+        '<circle class="g-hit" cx="' + p.x + '" cy="' + p.y + '" r="' + n(r * 1.5) + '"/>' +
+        '<circle class="g-src ' + cls + (ui.focus === p.key ? ' sel' : '') + '" cx="' + p.x + '" cy="' + p.y + '" r="' + n(r * 0.5) + '" stroke-width="' + n(sw * 1.4) + '"/></g>');
+    });
+    model.points.forEach(function (p) {
+      if (!p.incoming && !p.outgoing) return;
+      var cls = p.incoming ? 'incoming' : 'outgoing';
+      var count = p.incoming + p.outgoing;
+      parts.push('<g class="g-pt" data-action="gen-focus" data-key="' + p.key + '">' +
+        '<circle class="g-hit" cx="' + p.x + '" cy="' + p.y + '" r="' + n(r * 1.6) + '"/>' +
+        (p.incoming && p.outgoing ? '<circle class="g-ring" cx="' + p.x + '" cy="' + p.y + '" r="' + n(r * 1.3) + '" stroke-width="' + n(sw * 2) + '"/>' : '') +
+        '<circle class="g-dot ' + cls + (ui.focus === p.key ? ' sel' : '') + '" cx="' + p.x + '" cy="' + p.y + '" r="' + n(r) + '" stroke-width="' + n(sw * 1.2) + '"/>' +
+        '<text class="g-num" x="' + p.x + '" y="' + n(p.y + r * 0.38) + '" font-size="' + n(r * 1.1) + '">' + count + '</text></g>');
+    });
+    return '<svg class="g-map" viewBox="' + n(b.x) + ' ' + n(b.y) + ' ' + n(b.w) + ' ' + n(b.h) + '" role="img" aria-label="Karte der Angriffe">' +
+      '<rect class="g-sea" x="' + n(b.x) + '" y="' + n(b.y) + '" width="' + n(b.w) + '" height="' + n(b.h) + '"/>' + parts.join('') + '</svg>';
+  }
+
+  function p2(v) { return (v < 10 ? '0' : '') + v; }
+
+  function clock(ts, now) {
+    var d = new Date(ts);
+    var t = p2(d.getHours()) + ':' + p2(d.getMinutes());
+    if (d.toDateString() === new Date(now).toDateString()) return t;
+    if (d.toDateString() === new Date(now + 24 * HOUR).toDateString()) return 'morgen ' + t;
+    return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '. ' + t;
+  }
+
+  /** Restzeit „1:05:03“ / „4:12“; null, wenn keine Ankunftszeit. */
+  function countdown(arrival, now) {
+    if (!arrival) return null;
+    var s = Math.ceil((arrival - now) / 1000);
+    if (s <= 0) return 'angekommen';
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return (h ? h + ':' + p2(m) : m) + ':' + p2(sec);
+  }
+
+  function isFight(mission) { return /schlacht|kampf|battle|fight|gefecht/i.test(mission || ''); }
+
+  function islandLink(side) {
+    if (!side || !side.cityId) return '';
+    return '?view=island&cityId=' + encodeURIComponent(side.cityId) + (side.islandId ? '&islandId=' + encodeURIComponent(side.islandId) : '');
+  }
+
+  function sideHtml(side, c) {
+    var label = esc(side.player || '?') + (side.city ? ' <span class="g-city">(' + esc(side.city) + ')</span>' : '');
+    var co = c ? ' <span class="coords">[' + c.key + ']</span>' : ' <span class="coords warn">[?]</span>';
+    var link = islandLink(side);
+    return link ? '<a href="' + esc(link) + '" data-close>' + label + co + '</a>' : label + co;
+  }
+
+  function rowHtml(e, now) {
+    var r = e.r;
+    var cd = countdown(r.arrival, now);
+    var running = !r.arrival || r.arrival <= now;
+    var when = r.arrival ?
+      '<span class="g-when' + (running ? ' running' : '') + '"><b data-end="' + r.arrival + '">' + esc(cd) + '</b>' +
+        '<small>' + (running ? '' : 'um ' + esc(clock(r.arrival, now))) + '</small></span>' :
+      '<span class="g-when running"><b>läuft</b></span>';
+    return '<li class="g-row">' + when +
+      '<span class="g-what"><span class="g-mission' + (isFight(r.mission) ? ' fight' : '') + '">' + esc(r.mission || 'Bewegung') + '</span>' +
+        (r.units ? ' · ' + M.formatNumber(r.units) + ' Einh.' : '') +
+        '<span class="g-from">von ' + sideHtml(r.from, e.from) + '</span></span></li>';
+  }
+
+  function groupCard(g, now) {
+    var head = sideHtml(g.to, g.coords);
+    return '<section class="card g-card ' + g.dir + '">' +
+      '<div class="card-head"><span class="g-badge ' + g.dir + '">' + (g.dir === 'incoming' ? '⚠ ' : '⚔ ') + g.items.length + '</span>' +
+        '<span class="city-name">' + head + '</span></div>' +
+      '<ul class="g-rows">' + g.items.map(function (e) { return rowHtml(e, now); }).join('') + '</ul></section>';
+  }
+
+  function sourceCard(world, now) {
+    var g = world.general || {};
+    var line = function (kind, title) {
+      var d = g[kind];
+      var link = d && d.link;
+      var state = d ? 'Stand ' + M.formatAge(d.updatedAt, now) + ' · ' + d.rows.length + ' Bewegungen' : 'noch nicht geöffnet';
+      return '<div class="g-src-line"><span><b>' + title + '</b><small>' + esc(state) + '</small></span>' +
+        (link ? '<a class="btn" href="' + esc(link) + '" data-close>Neu laden</a>' : '') + '</div>';
+    };
+    return '<section class="card"><div class="card-title">Datenquellen</div>' +
+      line('incoming', 'Angriffe auf Allianzmitglieder') + line('outgoing', 'Militäraktionen der Allianz') +
+      '<p class="hint small">Botschaft → Generalsansicht. Öffne beide Seiten, dann ist die Karte aktuell. ' +
+        'Ohne Koordinaten: Insel der Stadt einmal öffnen, danach steht sie auf der Karte.</p></section>';
+  }
+
+  function chip(dir, label, count, cls) {
+    return '<button type="button" class="g-chip ' + (cls || '') + (ui.dir === dir ? ' on' : '') + '" data-action="gen-dir" data-dir="' + dir + '">' +
+      esc(label) + ' <b>' + count + '</b></button>';
+  }
+
+  function render(world, settings, now) {
+    var all = events(world);
+    var g = world.general || {};
+    if (!g.incoming && !g.outgoing) {
+      return '<p class="hint big">Öffne im Spiel die <b>Botschaft → Generalsansicht</b>: „Angriffe auf Allianzmitglieder“ ' +
+        'und „Militäraktionen“. Danach siehst du hier alle Angriffe auf einer Karte.</p>' + sourceCard(world, now);
+    }
+    var inc = all.filter(function (e) { return e.dir === 'incoming'; }).length;
+    var out = all.length - inc;
+    var byDir = filtered(all, ui.dir, null);
+    if (ui.focus && !byDir.some(function (e) { return (e.to && e.to.key === ui.focus) || (e.from && e.from.key === ui.focus); })) ui.focus = null;
+    var shown = filtered(all, ui.dir, ui.focus);
+    var model = mapModel(world, byDir);
+    var unknown = shown.filter(function (e) { return !e.to; }).length;
+    var html = '<div class="g-chips">' + chip('all', 'Alle', all.length) + chip('incoming', '⚠ Auf uns', inc, 'incoming') +
+      chip('outgoing', '⚔ Von uns', out, 'outgoing') + '</div>';
+    html += '<section class="card g-map-card">' + (model ? svgMap(model) : '<p class="hint">Keine Koordinaten bekannt.</p>') +
+      '<div class="g-legend"><span><i class="lg incoming"></i>wird angegriffen</span><span><i class="lg outgoing"></i>greifen wir an</span>' +
+        '<span><i class="lg own"></i>deine Städte</span></div>' +
+      (ui.focus ? '<div class="btn-row"><span class="g-focus">Insel [' + esc(ui.focus) + ']</span>' +
+        '<button type="button" class="btn" data-action="gen-focus" data-key="">Alle zeigen</button></div>' : '') +
+      '</section>';
+    if (!shown.length) html += '<p class="hint big">' + (all.length ? 'Nichts in dieser Auswahl.' : 'Gerade keine Angriffe. Ruhige Lage.') + '</p>';
+    var gs = groups(shown);
+    ['incoming', 'outgoing'].forEach(function (dir) {
+      var list = gs.filter(function (x) { return x.dir === dir; });
+      if (!list.length) return;
+      html += '<div class="g-section ' + dir + '">' + DIR_LABEL[dir] + ' (' + list.reduce(function (s, x) { return s + x.items.length; }, 0) + ')</div>' +
+        list.map(function (x) { return groupCard(x, now); }).join('');
+    });
+    if (unknown) html += '<p class="hint small warn">' + unknown + ' Ziel(e) ohne Koordinaten. Tippe die Stadt an und öffne ihre Insel.</p>';
+    return html + sourceCard(world, now);
+  }
+
+  /** Countdowns im offenen Panel jede Sekunde nachziehen, ohne neu zu zeichnen. */
+  function tick(root, now) {
+    var els = root.querySelectorAll('[data-end]');
+    for (var i = 0; i < els.length; i++) {
+      var t = countdown(+els[i].getAttribute('data-end'), now);
+      if (t !== null && els[i].textContent !== t) els[i].textContent = t;
+    }
+    return els.length;
+  }
+
+  function action(name, el) {
+    if (name === 'gen-dir') { ui.dir = el.getAttribute('data-dir') || 'all'; ui.focus = null; }
+    else if (name === 'gen-focus') {
+      var k = el.getAttribute('data-key') || null;
+      ui.focus = ui.focus === k ? null : k;
+    }
+  }
+
+  /** Laufende oder kommende Angriffe auf die Allianz (für den Tab-Hinweis). */
+  function activeIncoming(world, now) {
+    var d = world.general && world.general.incoming;
+    if (!d || now - d.updatedAt > 6 * HOUR) return 0;
+    return d.rows.filter(function (r) { return !r.arrival || r.arrival > now - HOUR; }).length;
+  }
+
+  return {
+    render: render,
+    tick: tick,
+    action: action,
+    activeIncoming: activeIncoming,
+    // für Tests
+    events: events,
+    groups: groups,
+    mapModel: mapModel,
+    countdown: countdown,
+    coordsOf: coordsOf,
+    _ui: ui
+  };
+})();
+
 // ---- src/ui/panel.js ----
 /*
  * Mobile Oberfläche: schwebender Button + Vollbild-Panel mit Tabs, komplett im
@@ -2104,6 +2567,7 @@ IKM.ui = (function () {
   var BG_TABS = { city: 'city', island: 'island' };
   var settings;
   var tickTimer = null;
+  var secTimer = null;
 
   function esc(s) {
     return String(s === undefined || s === null ? '' : s)
@@ -2134,6 +2598,7 @@ IKM.ui = (function () {
             '<button class="tab" role="tab" data-tab="resources">Lager</button>' +
             '<button class="tab" role="tab" data-tab="military">Militär</button>' +
             '<button class="tab narrow" role="tab" data-tab="harbor" aria-label="Häfen">⚓</button>' +
+            '<button class="tab narrow" role="tab" data-tab="general" aria-label="Generalsübersicht">⚔</button>' +
             '<button class="tab narrow" role="tab" data-tab="settings" aria-label="Einstellungen">⚙</button>' +
           '</div>' +
           '<div class="content"></div>' +
@@ -2191,6 +2656,7 @@ IKM.ui = (function () {
     state.open = open;
     layer.classList.toggle('open', open);
     clearInterval(tickTimer);
+    clearInterval(secTimer);
     if (open) {
       // Beim Öffnen passend zur Spielansicht: Stadt -> Gebäude, Insel -> Städte.
       var bg = IKM.capture.backgroundId();
@@ -2203,6 +2669,7 @@ IKM.ui = (function () {
       position();
       render();
       tickTimer = setInterval(render, 30000); // Hochrechnung aktuell halten
+      secTimer = setInterval(function () { if (state.tab === 'general') IKM.general.tick(content, Date.now()); }, 1000);
     }
   }
 
@@ -2227,6 +2694,7 @@ IKM.ui = (function () {
       if (!state.open) setOpen(true); else render();
       content.scrollTop = 0;
     }
+    else if (action === 'gen-dir' || action === 'gen-focus') { IKM.general.action(action, t); render(); }
     else if (action === 'harbor-now' || action === 'harbor-del' || action === 'harbor-add') harborAction(action, t);
     else if (action === 'copy-debug') copyDebug();
     else if (action === 'share-debug') shareDebug();
@@ -2367,13 +2835,14 @@ IKM.ui = (function () {
     var world = IKM.capture.getWorld();
     var alert = world && world.alert && world.alert.active;
     fab.classList.toggle('has-alert', !!alert);
-    var urgent = world ? IKM.harbor.urgency(world, settings, Date.now()) : null;
+    var now = Date.now();
+    var urgent = world ? IKM.harbor.urgency(world, settings, now) : null;
     fab.classList.toggle('harbor-soon', urgent === 'soon');
     fab.classList.toggle('harbor-late', urgent === 'late');
     var hTab = shadow.querySelector('[data-tab="harbor"]');
     hTab.classList.toggle('urgent', !!urgent);
+    shadow.querySelector('[data-tab="general"]').classList.toggle('urgent', !!(world && IKM.general.activeIncoming(world, now)));
     banner.classList.toggle('show', !!alert);
-    var now = Date.now();
     var g = IKM.gold.summary(world, now);
     chip.innerHTML = g ? '<span>🪙 ' + esc(g.amountText) + '</span>' + (g.netText ? '<span class="rate ' + g.netClass + '">' + esc(g.netText) + '</span>' : '') : '';
     chip.classList.toggle('show', !!g);
@@ -2389,6 +2858,7 @@ IKM.ui = (function () {
     else if (state.tab === 'resources') content.innerHTML = IKM.gold.card(world, now) + IKM.resources.render(world, settings, now, ctx.currentCityId);
     else if (state.tab === 'military') content.innerHTML = IKM.military.render(world, settings, now);
     else if (state.tab === 'harbor') content.innerHTML = IKM.harbor.render(world, settings, now);
+    else if (state.tab === 'general') content.innerHTML = IKM.general.render(world, settings, now);
     else content.innerHTML = renderSettings();
     content.scrollTop = scroll;
   }

@@ -1,0 +1,32 @@
+<div id="embassyGeneralAttacksToAlly">
+  <div id="mainview">
+    <!-- Nachgestellt nach öffentlichem Parser (KhufraBot): table.embassyTable, Zeit | Auftrag | Einheiten | von | nach. Mit echtem Debug-Export abgleichen. -->
+    <!-- Filter wie im echten Spiel (s72-en, Debug-Export 0.4.1): steht vor der Angriffstabelle -->
+    <form method="POST"><table class="search table01 margin10center" style="width:auto"><tbody><tr>
+      <td class="checkbox_column"><input type="radio" name="filter" value="0" checked="checked"></td><td class="text">All</td>
+      <td class="checkbox_column"><input type="radio" name="filter" value="222"></td><td class="text">Land Units</td>
+      <td class="checkbox_column"><input type="radio" name="filter" value="111"></td><td class="text">Ships</td>
+    </tr></tbody></table></form>
+    <table class="table01 embassyTable">
+      <tr><th>Ankunft</th><th>Auftrag</th><th>Einheiten</th><th>Angreifer</th><th>Ziel</th></tr>
+      <tr>
+        <td><div class="time" id="t1"></div><script type="text/javascript">getCountdown({enddate: __END_A__, currentdate: __NOW__, el: 't1'});</script></td>
+        <td>Plündern (unterwegs)</td><td>300</td>
+        <td><a class="bold" href="?view=avatarProfile&playerId=900">Kleon</a> (<a class="bold" href="?view=island&cityId=2002">Theben</a>)</td>
+        <td><a class="bold" href="?view=avatarProfile&playerId=300">Hektor</a> (<a class="bold" href="?view=island&cityId=3001">Troja</a>)</td>
+      </tr>
+      <tr>
+        <td><div class="time" id="t2"></div><script type="text/javascript">getCountdown({enddate: __END_B__, currentdate: __NOW__, el: 't2'});</script></td>
+        <td>Besetzen (unterwegs)</td><td>1.500</td>
+        <td><a class="bold" href="?view=avatarProfile&playerId=901">Ares</a> (<a class="bold" href="?view=island&cityId=9001">Feuerburg [57:44]</a>)</td>
+        <td><a class="bold" href="?view=avatarProfile&playerId=100001">Felix</a> (<a class="bold" href="?view=island&cityId=1002">Sparta</a>)</td>
+      </tr>
+      <tr>
+        <td>-</td>
+        <td>Seeschlacht</td><td>42</td>
+        <td><a class="bold" href="?view=avatarProfile&playerId=901">Ares</a> (<a class="bold" href="?view=island&cityId=9001">Feuerburg [57:44]</a>)</td>
+        <td><a class="bold" href="?view=avatarProfile&playerId=300">Hektor</a> (<a class="bold" href="?view=island&cityId=3001">Troja</a>)</td>
+      </tr>
+    </table>
+  </div>
+</div>

@@ -254,3 +254,74 @@ textarea.debug.show { display: block; }
 .hb-late .hb-badge { background: var(--full); color: #fff; }
 .hb-back { opacity: .7; }
 .card select[data-harbor-pick] { flex: 1; min-width: 0; }
+
+/* ---------- Generalsübersicht ---------- */
+.layer { --in: #d2342a; --out: #2f6fd0; --sea: #dfe9ef; --grid: rgba(40,70,90,.10); --grid5: rgba(40,70,90,.25); }
+@media (prefers-color-scheme: dark) {
+  .layer:not([data-theme="light"]) { --in: #ff6b5e; --out: #6aa5ff; --sea: #17242c; --grid: rgba(180,210,230,.08); --grid5: rgba(180,210,230,.22); }
+}
+.layer[data-theme="dark"] { --in: #ff6b5e; --out: #6aa5ff; --sea: #17242c; --grid: rgba(180,210,230,.08); --grid5: rgba(180,210,230,.22); }
+.g-chips { display: flex; gap: 8px; margin-bottom: 10px; }
+.g-chip {
+  flex: 1; min-height: 44px; border-radius: 22px; border: 1px solid var(--line); background: var(--card);
+  font-size: 15px; cursor: pointer; padding: 0 8px; white-space: nowrap;
+}
+.g-chip b { font-variant-numeric: tabular-nums; }
+.g-chip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.g-chip.incoming.on { background: var(--in); border-color: var(--in); color: #fff; }
+.g-chip.outgoing.on { background: var(--out); border-color: var(--out); color: #fff; }
+.g-map-card { padding: 8px; }
+.g-map { display: block; width: 100%; height: auto; max-height: 62vh; border-radius: 10px; touch-action: manipulation; }
+.g-sea { fill: var(--sea); }
+.g-grid { stroke: var(--grid); stroke-width: .05; }
+.g-grid5 { stroke: var(--grid5); stroke-width: .09; }
+.g-axis { fill: var(--muted); text-anchor: middle; font-family: inherit; }
+.g-own { fill: var(--muted); opacity: .75; }
+.g-line { fill: none; stroke-linecap: round; opacity: .8; }
+.g-line.incoming { stroke: var(--in); }
+.g-line.outgoing { stroke: var(--out); stroke-dasharray: 1 .6; }
+.g-head.incoming { fill: var(--in); }
+.g-head.outgoing { fill: var(--out); }
+.g-hit { fill: transparent; }
+.g-pt { cursor: pointer; }
+.g-dot { stroke: #fff; }
+.g-dot.incoming { fill: var(--in); }
+.g-dot.outgoing { fill: var(--out); }
+.g-dot.sel, .g-src.sel { stroke: var(--text); }
+.g-ring { fill: none; stroke: var(--out); }
+.g-src { fill: var(--sea); }
+.g-src.incoming { stroke: var(--in); }
+.g-src.outgoing { stroke: var(--out); }
+.g-num { fill: #fff; text-anchor: middle; font-weight: 700; font-family: inherit; pointer-events: none; }
+.g-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); padding: 8px 4px 2px; }
+.g-legend .lg { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.lg.incoming { background: var(--in); }
+.lg.outgoing { background: var(--out); }
+.lg.own { background: var(--muted); border-radius: 3px; }
+.g-focus { align-self: center; font-weight: 600; flex: 1; }
+.g-section { font-weight: 700; margin: 16px 4px 6px; font-size: 15px; text-transform: uppercase; letter-spacing: .03em; }
+.g-section.incoming { color: var(--in); }
+.g-section.outgoing { color: var(--out); }
+.g-card.incoming { border-left: 4px solid var(--in); }
+.g-card.outgoing { border-left: 4px solid var(--out); }
+.g-badge { border-radius: 8px; padding: 1px 8px; font-size: 14px; font-weight: 700; color: #fff; }
+.g-badge.incoming { background: var(--in); }
+.g-badge.outgoing { background: var(--out); }
+.g-city { color: var(--muted); font-weight: 400; }
+.coords.warn { color: var(--high); }
+.g-rows { list-style: none; margin: 0; padding: 0; }
+.g-row { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); align-items: flex-start; }
+.g-when { flex: 0 0 76px; display: flex; flex-direction: column; }
+.g-when b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.g-when small { color: var(--muted); font-size: 13px; }
+.g-when.running b { color: var(--in); font-size: 15px; }
+.g-what { flex: 1; min-width: 0; font-size: 15px; }
+.g-mission { font-weight: 600; }
+.g-mission.fight { color: var(--in); }
+.g-from { display: block; color: var(--muted); font-size: 14px; }
+.g-from a, .g-card .city-name a { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.g-src-line { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.g-src-line span { flex: 1; display: flex; flex-direction: column; }
+.g-src-line small { color: var(--muted); font-size: 13px; }
+.hint.warn { color: var(--high); }
+.g-row:first-child { border-top: 0; }

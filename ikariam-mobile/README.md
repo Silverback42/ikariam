@@ -20,6 +20,13 @@ Eigene, fürs Handy gebaute Erweiterung für Ikariam. Sie zeigt auf einen Blick:
   (Reisezeit = 20 Min pro Insel bei Tempo 60; voreingestellt Dampframme, Tempo 40, mit Poseidons Brunnen Stufe 5 = +100 %; Tempo, Poseidon-Stufe und Puffer einstellbar). Drängt ein Timer, bekommt
   der runde Button ein ⚓ (orange: in 30 Min, rot: jetzt). Timer lassen sich auch von Hand starten.
   Das Schiff schickst du selbst los.
+- **Generalsübersicht (⚔)**: Für Generäle. Öffnest du in der Botschaft die Generalsansicht („Angriffe auf
+  Allianzmitglieder“ und „Militäraktionen“), zeigt der Tab alle Bewegungen auf einer Karte mit Ikariam-Koordinaten:
+  rot = wir werden angegriffen, blau = wir greifen an, Pfeile vom Angreifer zum Ziel, Zahl = Anzahl Angriffe auf
+  die Insel. Darunter die Liste pro Zielstadt mit Live-Countdown und Ankunftszeit, laufende Kämpfe zuerst.
+  Filter „Auf uns“ / „Von uns“, Tipp auf eine Insel zeigt nur deren Angriffe. Koordinaten kommen aus deinen
+  Städten, besuchten Inseln und Stadt-Links mit „[x:y]“ (z. B. Mitgliederliste); fehlt eine, Stadt antippen
+  und Insel öffnen.
 - **Seite an Bildschirmbreite anpassen**: Schalter in den Einstellungen gegen das ständige Zoomen.
 
 > **Nur lesen und anzeigen.** Das Skript liest ausschließlich Daten, die Ikariam ohnehin an deinen

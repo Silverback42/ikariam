@@ -218,3 +218,50 @@ test('Kampfbericht: Uhrzeit wird gelesen', () => {
   assert.equal(new Date(C.parseGameTime('2026-12-07 14:03')).getDate(), 7);
   assert.equal(C.parseGameTime('kein Datum'), null);
 });
+
+test('Generalsansicht: Countdown-Text, Links ohne Sicherheitsschlüssel', () => {
+  assert.equal(C.parseDuration('1T 2h 5m 3s'), ((24 + 2) * 3600 + 5 * 60 + 3) * 1000);
+  assert.equal(C.parseDuration('2 Std. 5 Min.'), (2 * 3600 + 5 * 60) * 1000);
+  assert.equal(C.parseDuration('-'), null);
+  assert.equal(C.cleanViewLink('https://s1/index.php?view=embassyGeneralAttacksToAlly&cityId=5&position=9&actionRequest=abc&ajax=1', 'embassyGeneralAttacksToAlly'),
+    '?view=embassyGeneralAttacksToAlly&cityId=5&position=9');
+  assert.equal(C.cleanViewLink('https://s1/index.php', 'embassyGeneralAttacksToAlly'), '');
+});
+
+test('Generalsübersicht: Koordinaten, Gruppen und Kartenausschnitt', () => {
+  const ctx2 = { IKM: { model: M, ui: { esc: (s) => String(s) } } };
+  vm.createContext(ctx2);
+  vm.runInContext(readFileSync(join(root, 'src/features/general.js'), 'utf8'), ctx2);
+  const G = ctx2.IKM.general;
+  const side = (player, city, cityId, coords = '') => ({ player, city, cityId, coords, islandId: null });
+  const world = {
+    cities: { 1: { id: '1', name: 'Athen', coords: '[50:50]' } }, order: ['1'],
+    foreign: { 20: { coords: '[52:48]' } }, coords: { 30: '[55:47]' },
+    general: {
+      incoming: { updatedAt: T0, rows: [
+        { arrival: T0 + 3600e3, mission: 'Plündern', units: 10, from: side('A', 'X', '20'), to: side('B', 'Troja', '30') },
+        { arrival: null, mission: 'Seeschlacht', units: 5, from: side('A', 'X', '20'), to: side('B', 'Troja', '30') },
+        { arrival: T0 + 600e3, mission: 'Besetzen', units: 99, from: side('C', 'Y', '40'), to: side('Felix', 'Athen', '1') },
+      ] },
+      outgoing: { updatedAt: T0, rows: [
+        { arrival: T0 + 1200e3, mission: 'Plündern', units: 1, from: side('Felix', 'Athen', '1'), to: side('Z', 'Olymp', '50', '[60:52]') },
+      ] },
+    },
+  };
+  const ev = G.events(world);
+  assert.equal(ev.length, 4);
+  assert.equal(ev[0].from.key, '52:48');
+  assert.equal(ev[0].to.key, '55:47');
+  assert.equal(ev[2].from, null, 'unbekannte Herkunft');
+  const gs = G.groups(ev);
+  assert.deepEqual([...gs.map((g) => g.to.city)], ['Troja', 'Athen', 'Olymp']);
+  assert.equal(gs[0].items[0].r.mission, 'Seeschlacht', 'laufender Kampf zuerst');
+  const m = G.mapModel(world, ev);
+  assert.equal(m.lines.length, 2, 'gleicher Weg nur einmal');
+  assert.ok(m.box.x <= 50 && m.box.x + m.box.w >= 60 && m.box.w >= 12);
+  assert.equal(G.countdown(T0 + 65e3, T0), '1:05');
+  assert.equal(G.countdown(T0 + 3725e3, T0), '1:02:05');
+  assert.equal(G.countdown(T0 - 1, T0), 'angekommen');
+  assert.equal(G.activeIncoming(world, T0), 3);
+  assert.equal(G.activeIncoming(world, T0 + 7 * HOUR), 0, 'alte Daten zählen nicht');
+});

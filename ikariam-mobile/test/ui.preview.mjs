@@ -30,6 +30,15 @@ const militaryResponse = JSON.stringify([
   ['changeView', ['cityMilitary', militaryHtml, {}]],
 ]);
 
+// Generalsansicht: Zeiten relativ zu jetzt (Sekunden wie im Countdown-Skript)
+const generalHtml = (file) => {
+  const now = Math.floor(Date.now() / 1000);
+  const ends = { A: 25 * 60, B: 70 * 60, C: 40 * 60, D: 2 * 3600 + 5 * 60, E: 3 * 3600 };
+  let html = read('test/fixtures/' + file).replace(/__NOW__/g, String(now));
+  for (const [k, v] of Object.entries(ends)) html = html.replace(`__END_${k}__`, String(now + v));
+  return html;
+};
+
 const browser = await chromium.launch();
 const results = [];
 const check = async (name, fn) => {
@@ -69,6 +78,15 @@ async function run(colorScheme) {
       const html = `<div><h3>Kampf um <a href="?view=city&cityId=1002">Sparta</a></h3><p>07.12.2026 10:00:00</p>
         <p>Angreifer aus <a href="?view=island&cityId=8888">Böse Stadt</a></p><p>gewonnen</p></div>`;
       return route.fulfill({ body: JSON.stringify([['changeView', ['militaryAdvisorReportView', html, {}]]]), contentType: 'application/json' });
+    }
+    if (url.searchParams.get('mock') === 'general-in') {
+      return route.fulfill({ body: JSON.stringify([['changeView', ['embassyGeneralAttacksToAlly', generalHtml('general-to-ally.html'), {}]]]), contentType: 'application/json' });
+    }
+    if (url.searchParams.get('mock') === 'general-out') {
+      return route.fulfill({ body: JSON.stringify([['changeView', ['embassyGeneralAttacksFromAlly', generalHtml('general-from-ally.html'), {}]]]), contentType: 'application/json' });
+    }
+    if (url.searchParams.get('mock') === 'members') {
+      return route.fulfill({ body: JSON.stringify([['changeView', ['allyMemberList', read('test/fixtures/ally-members.html'), {}]]]), contentType: 'application/json' });
     }
     if (url.searchParams.get('mock') === 'island') return route.fulfill({ body: islandResponse, contentType: 'application/json' });
     return route.fulfill({ body: page, contentType: 'text/html' });
@@ -201,6 +219,47 @@ async function run(colorScheme) {
     assert.match(text, /Kampfbericht/);
   });
   await shot('9-haefen');
+
+  await check(`[${colorScheme}] Generalsübersicht: Angriffe auf Karte und Liste`, async () => {
+    await root.locator('[data-tab="general"]').click();
+    assert.match(await root.locator('.content').innerText(), /Generalsansicht/, 'Hinweis ohne Daten fehlt');
+    await root.locator('[data-action="close"]').click();
+    await p.evaluate(() => window.mockAjax('/index.php?mock=members'));
+    await p.evaluate(() => window.mockAjax('/index.php?view=embassyGeneralAttacksToAlly&cityId=1001&position=9&actionRequest=geheim123&ajax=1&mock=general-in'));
+    await p.evaluate(() => window.mockAjax('/index.php?mock=general-out'));
+    await p.waitForTimeout(400);
+    await root.locator('.fab').click();
+    await root.locator('[data-tab="general"]').click();
+    assert.ok(await root.locator('[data-tab="general"].urgent').count() === 1, 'Tab-Hinweis fehlt');
+    assert.match(await root.locator('.g-chip').nth(1).innerText(), /Auf uns\s*3/);
+    assert.match(await root.locator('.g-chip').nth(2).innerText(), /Von uns\s*3/);
+    const cards = root.locator('.g-card');
+    assert.equal(await cards.count(), 4, 'Gruppen: Troja, Sparta, Olymp, Unterwelt');
+    const first = await cards.first().innerText();
+    assert.match(first, /Troja/);
+    assert.match(first, /\[54:47\]/, 'Koordinaten aus der Mitgliederliste');
+    assert.match(first, /Seeschlacht[\s\S]*Plündern/, 'laufender Kampf zuerst');
+    assert.match(first, /Kleon \(Theben\) \[50:50\]/, 'Angreifer-Koordinaten aus der Insel');
+    assert.match(await cards.nth(1).innerText(), /Sparta[\s\S]*1\.500 Einh/);
+    assert.match(await root.locator('.g-card.outgoing').last().innerText(), /Unterwelt\) \[\?\]/);
+    assert.equal(await root.locator('.g-dot.incoming').count(), 2);
+    assert.equal(await root.locator('.g-line').count(), 5, 'doppelte Wege nur einmal');
+    const t1 = await root.locator('[data-end]').first().innerText();
+    await p.waitForTimeout(2200);
+    assert.notEqual(await root.locator('[data-end]').first().innerText(), t1, 'Countdown läuft nicht');
+    assert.match(await root.locator('a.btn[href*="embassyGeneralAttacksToAlly"]').getAttribute('href'), /position=9/);
+    assert.doesNotMatch(await root.locator('a.btn[href*="embassyGeneralAttacksToAlly"]').getAttribute('href'), /geheim|ajax/);
+  });
+  await shot('10-general');
+
+  await check(`[${colorScheme}] Generalsübersicht: Tipp auf Insel filtert`, async () => {
+    await root.locator('.g-pt[data-key="60:52"]').click();
+    assert.equal(await root.locator('.g-card').count(), 1);
+    assert.match(await root.locator('.g-card').innerText(), /Olymp[\s\S]*Hektor[\s\S]*Felix/);
+    await root.locator('[data-action="gen-dir"][data-dir="incoming"]').click();
+    assert.equal(await root.locator('.g-card.outgoing').count(), 0);
+    await root.locator('[data-action="gen-dir"][data-dir="all"]').click();
+  });
 
   await root.locator('[data-tab="settings"]').click();
   await check(`[${colorScheme}] Debug-Export ohne Sicherheitsschlüssel`, async () => {

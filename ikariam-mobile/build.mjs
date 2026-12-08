@@ -28,6 +28,7 @@ export const SOURCES = [
   'src/features/resources.js',
   'src/features/military.js',
   'src/features/harbor.js',
+  'src/features/general.js',
   'src/ui/panel.js',
   'src/main.js',
 ];

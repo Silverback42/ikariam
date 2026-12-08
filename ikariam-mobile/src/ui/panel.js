@@ -11,6 +11,7 @@ IKM.ui = (function () {
   var BG_TABS = { city: 'city', island: 'island' };
   var settings;
   var tickTimer = null;
+  var secTimer = null;
 
   function esc(s) {
     return String(s === undefined || s === null ? '' : s)
@@ -41,6 +42,7 @@ IKM.ui = (function () {
             '<button class="tab" role="tab" data-tab="resources">Lager</button>' +
             '<button class="tab" role="tab" data-tab="military">Militär</button>' +
             '<button class="tab narrow" role="tab" data-tab="harbor" aria-label="Häfen">⚓</button>' +
+            '<button class="tab narrow" role="tab" data-tab="general" aria-label="Generalsübersicht">⚔</button>' +
             '<button class="tab narrow" role="tab" data-tab="settings" aria-label="Einstellungen">⚙</button>' +
           '</div>' +
           '<div class="content"></div>' +
@@ -98,6 +100,7 @@ IKM.ui = (function () {
     state.open = open;
     layer.classList.toggle('open', open);
     clearInterval(tickTimer);
+    clearInterval(secTimer);
     if (open) {
       // Beim Öffnen passend zur Spielansicht: Stadt -> Gebäude, Insel -> Städte.
       var bg = IKM.capture.backgroundId();
@@ -110,6 +113,7 @@ IKM.ui = (function () {
       position();
       render();
       tickTimer = setInterval(render, 30000); // Hochrechnung aktuell halten
+      secTimer = setInterval(function () { if (state.tab === 'general') IKM.general.tick(content, Date.now()); }, 1000);
     }
   }
 
@@ -134,6 +138,7 @@ IKM.ui = (function () {
       if (!state.open) setOpen(true); else render();
       content.scrollTop = 0;
     }
+    else if (action === 'gen-dir' || action === 'gen-focus') { IKM.general.action(action, t); render(); }
     else if (action === 'harbor-now' || action === 'harbor-del' || action === 'harbor-add') harborAction(action, t);
     else if (action === 'copy-debug') copyDebug();
     else if (action === 'share-debug') shareDebug();
@@ -274,13 +279,14 @@ IKM.ui = (function () {
     var world = IKM.capture.getWorld();
     var alert = world && world.alert && world.alert.active;
     fab.classList.toggle('has-alert', !!alert);
-    var urgent = world ? IKM.harbor.urgency(world, settings, Date.now()) : null;
+    var now = Date.now();
+    var urgent = world ? IKM.harbor.urgency(world, settings, now) : null;
     fab.classList.toggle('harbor-soon', urgent === 'soon');
     fab.classList.toggle('harbor-late', urgent === 'late');
     var hTab = shadow.querySelector('[data-tab="harbor"]');
     hTab.classList.toggle('urgent', !!urgent);
+    shadow.querySelector('[data-tab="general"]').classList.toggle('urgent', !!(world && IKM.general.activeIncoming(world, now)));
     banner.classList.toggle('show', !!alert);
-    var now = Date.now();
     var g = IKM.gold.summary(world, now);
     chip.innerHTML = g ? '<span>🪙 ' + esc(g.amountText) + '</span>' + (g.netText ? '<span class="rate ' + g.netClass + '">' + esc(g.netText) + '</span>' : '') : '';
     chip.classList.toggle('show', !!g);
@@ -296,6 +302,7 @@ IKM.ui = (function () {
     else if (state.tab === 'resources') content.innerHTML = IKM.gold.card(world, now) + IKM.resources.render(world, settings, now, ctx.currentCityId);
     else if (state.tab === 'military') content.innerHTML = IKM.military.render(world, settings, now);
     else if (state.tab === 'harbor') content.innerHTML = IKM.harbor.render(world, settings, now);
+    else if (state.tab === 'general') content.innerHTML = IKM.general.render(world, settings, now);
     else content.innerHTML = renderSettings();
     content.scrollTop = scroll;
   }
