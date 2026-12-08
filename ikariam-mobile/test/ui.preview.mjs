@@ -86,7 +86,7 @@ async function run(colorScheme) {
       return route.fulfill({ body: JSON.stringify([['changeView', ['embassyGeneralAttacksFromAlly', generalHtml('general-from-ally.html'), {}]]]), contentType: 'application/json' });
     }
     if (url.searchParams.get('mock') === 'members') {
-      return route.fulfill({ body: JSON.stringify([['changeView', ['allyMemberList', read('test/fixtures/ally-members.html'), {}]]]), contentType: 'application/json' });
+      return route.fulfill({ body: JSON.stringify([['changeView', ['embassy', read('test/fixtures/ally-members.html'), {}]]]), contentType: 'application/json' });
     }
     if (url.searchParams.get('mock') === 'island') return route.fulfill({ body: islandResponse, contentType: 'application/json' });
     return route.fulfill({ body: page, contentType: 'text/html' });

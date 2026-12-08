@@ -509,21 +509,28 @@ IKM.capture = (function () {
   /** Merkt sich Koordinaten aus Stadt-Links mit „[x:y]“ im Text oder Tooltip (z. B. Mitgliederliste). */
   function harvestCoords(world, root) {
     if (!root || !root.querySelectorAll) return 0;
-    var links = root.querySelectorAll('a[href*="cityId="]');
+    // Stadt-Links heißen je nach Ansicht cityId= oder selectCity= (Mitgliederliste der Botschaft:
+    // verstecktes Lupen-Popup mit <a href="?view=island&islandId=358&selectCity=1471">Name [38:40]</a>).
+    var SEL = 'a[href*="cityId="], a[href*="selectCity="]';
+    var links = root.querySelectorAll(SEL);
     var n = 0;
     world.coords = world.coords || {};
+    world.islands = world.islands || {};
     for (var i = 0; i < links.length; i++) {
-      var cid = paramOf(links[i].getAttribute('href'), 'cityId');
+      var href = links[i].getAttribute('href');
+      var cid = paramOf(href, 'cityId') || paramOf(href, 'selectCity');
       var c = coordsIn(textOf(links[i]) + ' ' + (links[i].getAttribute('title') || ''));
       if (!c && links[i].closest) {
         // Koordinaten in einer eigenen Spalte derselben Zeile, aber nur bei genau einer Stadt pro Zeile
         var row = links[i].closest('tr, li');
-        if (row && row.querySelectorAll('a[href*="cityId="]').length === 1) {
+        if (row && row.querySelectorAll(SEL).length === 1) {
           var all = textOf(row).match(/\[\s*\d{1,3}\s*:\s*\d{1,3}\s*\]/g);
           if (all && all.length === 1) c = coordsIn(all[0]);
         }
       }
       if (cid && c && world.coords[cid] !== c) { world.coords[cid] = c; n++; }
+      var iid = paramOf(href, 'islandId');
+      if (iid && c && world.islands[iid] !== c) world.islands[iid] = c;
     }
     return n;
   }
@@ -1043,6 +1050,7 @@ IKM.capture = (function () {
     parseGeneral: parseGeneral,
     cleanViewLink: cleanViewLink,
     applyGeneral: applyGeneral,
-    linkSnippets: linkSnippets
+    linkSnippets: linkSnippets,
+    harvestCoords: harvestCoords
   };
 })();

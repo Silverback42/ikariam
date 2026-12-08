@@ -25,8 +25,8 @@ Eigene, fürs Handy gebaute Erweiterung für Ikariam. Sie zeigt auf einen Blick:
   rot = wir werden angegriffen, blau = wir greifen an, Pfeile vom Angreifer zum Ziel, Zahl = Anzahl Angriffe auf
   die Insel. Darunter die Liste pro Zielstadt mit Live-Countdown und Ankunftszeit, laufende Kämpfe zuerst.
   Filter „Auf uns“ / „Von uns“, Tipp auf eine Insel zeigt nur deren Angriffe. Koordinaten kommen aus deinen
-  Städten, besuchten Inseln und Stadt-Links mit „[x:y]“ (z. B. Mitgliederliste); fehlt eine, Stadt antippen
-  und Insel öffnen.
+  Städten, besuchten Inseln und der Mitgliederliste der Botschaft (einmal öffnen genügt, dann kennt das Skript
+  alle Städte der Allianz); fehlt eine (meist Gegner), Stadt antippen und Insel öffnen.
 - **Seite an Bildschirmbreite anpassen**: Schalter in den Einstellungen gegen das ständige Zoomen.
 
 > **Nur lesen und anzeigen.** Das Skript liest ausschließlich Daten, die Ikariam ohnehin an deinen
